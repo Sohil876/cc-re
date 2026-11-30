@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ControlConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/control_config.gd" id="1_ctrl"]
+
+[resource]
+script = ExtResource("1_ctrl")
+swipe_deadzone_dp = 26.0
+retrigger_deadzone_dp = 30.0
+axis_lock_ratio = 1.4
+edge_guard_dp = 24.0
+tap_max_duration_sec = 0.18
+max_simultaneous_touches = 2
+fallback_dpi = 160

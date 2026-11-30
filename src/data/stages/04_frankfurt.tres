@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/stage_data.gd" id="1_stage"]
+
+[resource]
+script = ExtResource("1_stage")
+stage_index = 3
+stage_slug = "04_frankfurt"
+display_name = "FRANKFURT"
+road_layout_index = 3
+bgm_key = "bgm/stage_odd"
+police_variant = "police_europe"
+clear_card_key = "clear_after_paris_frankfurt"
+has_sunset_secret = false
+secret_id = "frankfurt_9900"

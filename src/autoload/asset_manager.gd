@@ -6,6 +6,7 @@ var _manifests: Dictionary = {}  # pack_id -> Dictionary
 var _core_textures: Dictionary = {}  # key -> ImageTexture
 var _stage_textures: Dictionary = {}  # key -> ImageTexture
 var _audio_cache: Dictionary = {}  # key -> AudioStreamWAV
+var _road_layouts_cache: Dictionary = {}
 var _loaded_stage_slug: String = ""
 
 
@@ -19,6 +20,7 @@ func reload_packs() -> void:
 	_core_textures.clear()
 	_stage_textures.clear()
 	_audio_cache.clear()
+	_road_layouts_cache.clear()
 	_loaded_stage_slug = ""
 
 	for pack_id in SettingsManager.pack_stack:
@@ -71,6 +73,16 @@ func get_ui_texture(key: String) -> ImageTexture:
 	return tex
 
 
+func get_sprite_meta(key: String) -> Dictionary:
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var sp_map: Dictionary = _manifests[pack_id].get("sprites", {})
+		if sp_map.has(key):
+			return sp_map[key]
+	return {}
+
+
 func get_sprite_texture(key: String) -> ImageTexture:
 	var cache_key := "sp:" + key
 	if _core_textures.has(cache_key):
@@ -82,6 +94,41 @@ func get_sprite_texture(key: String) -> ImageTexture:
 	if tex != null:
 		_core_textures[cache_key] = tex
 	return tex
+
+
+func build_strip_sprite_frames(anim_specs: Dictionary) -> SpriteFrames:
+	# anim_specs: anim_name -> [sprite_key: String, fps: float, loop: bool]
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+
+	for anim_name in anim_specs.keys():
+		var spec: Array = anim_specs[anim_name]
+		var sp_key: String = String(spec[0])
+		var fps: float = float(spec[1])
+		var should_loop: bool = bool(spec[2])
+
+		var tex := get_sprite_texture(sp_key)
+		var meta := get_sprite_meta(sp_key)
+		if tex == null or meta.is_empty():
+			continue
+
+		var fsize: Array = meta.get("frame_size", [tex.get_width(), tex.get_height()])
+		var fw: int = int(fsize[0])
+		var fh: int = int(fsize[1])
+		var count: int = int(meta.get("frames", 1))
+
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, fps)
+		sf.set_animation_loop(anim_name, should_loop)
+
+		for i in range(count):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = tex
+			atlas.region = Rect2(float(i * fw), 0.0, float(fw), float(fh))
+			sf.add_frame(anim_name, atlas)
+
+	return sf
 
 
 func load_stage_cache(stage_slug: String) -> Dictionary:
@@ -113,6 +160,31 @@ func get_stage_texture(stage_slug: String, field: String) -> ImageTexture:
 				_stage_textures[cache_key] = tex
 				return tex
 	return null
+
+
+func get_road_layout(layout_index: int) -> Dictionary:
+	if _road_layouts_cache.is_empty():
+		for pack_id in SettingsManager.pack_stack:
+			var lpath := "%s/%s/data/road_layouts.json" % [PackBaker.PACKS_ROOT, pack_id]
+			if FileAccess.file_exists(lpath):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(lpath))
+				if parsed is Dictionary:
+					_road_layouts_cache = parsed
+					break
+
+	var layouts: Array = _road_layouts_cache.get("layouts", [])
+	if layouts.is_empty():
+		return {}
+
+	var idx: int = layout_index
+	if idx >= layouts.size():
+		# Matches NES sub_A160: after layout 15, cycle layouts 8..15
+		idx = 8 + ((idx - 8) % maxi(1, layouts.size() - 8))
+	return {
+		"width_tiles": int(_road_layouts_cache.get("width_tiles", 128)),
+		"tier_y_px": _road_layouts_cache.get("tier_y_px", [72, 120, 168, 216]),
+		"tiers": layouts[idx].get("tiers", []),
+	}
 
 
 func get_audio_stream(key: String) -> AudioStreamWAV:

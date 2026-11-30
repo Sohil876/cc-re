@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PhysicsConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/physics_config.gd" id="1_phys"]
+
+[resource]
+script = ExtResource("1_phys")
+cruise_speed = 92.0
+boost_speed = 148.0
+turn_accel = 420.0
+turn_visual_threshold = 60.0
+short_hop_height = 24.0
+tier_jump_height = 52.0
+jump_rise_speed = 96.0
+apex_hang_time = 0.08
+fall_speed = 96.0
+fast_fall_speed = 168.0
+bonk_stun_time = 0.22
+coyote_time = 0.06
+jump_buffer_time = 0.08
+paint_edge_forgiveness_px = 3.0
