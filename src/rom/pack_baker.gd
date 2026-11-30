@@ -545,7 +545,7 @@ static func _bake_sprites_and_ui(
 			1,
 			int(g[2]),
 			(i % 16) * 8,
-			(i / 16) * 8,
+			(i >> 4) * 8,
 			pure_white,
 			false,
 			false,
