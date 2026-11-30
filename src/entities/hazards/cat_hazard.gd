@@ -8,9 +8,7 @@ enum CatState {
 
 const WORLD_WIDTH: float = 1024.0
 const MAX_LIFETIME: float = 18.0
-const FLY_SPEED_X: float = 88.0
-const FLY_LAUNCH_Y: float = -125.0
-const FLY_GRAVITY: float = 165.0
+const CAT_FLOAT_SPEED: float = 60.0  # Widescreen-adjusted 45-degree upward float matching NES 1.4-3.8s exit timing
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -24,8 +22,7 @@ var _tex_hit_left: Texture2D
 var _tex_hit_right: Texture2D
 var _age: float = 0.0
 var _fly_y: float = 0.0
-var _vel_x: float = 0.0
-var _vel_y: float = 0.0
+var _fly_dir: int = 1
 
 
 func _ready() -> void:
@@ -53,10 +50,8 @@ func trigger_hit(hit_dir: int) -> void:
 		return
 	state = CatState.HIT_FLYING
 	_fly_y = road_y
-	var dir_sign: int = -1 if hit_dir < 0 else 1
-	_vel_x = float(dir_sign) * FLY_SPEED_X
-	_vel_y = FLY_LAUNCH_Y
-	sprite.texture = _tex_hit_right if dir_sign >= 0 else _tex_hit_left
+	_fly_dir = -1 if hit_dir < 0 else 1
+	sprite.texture = _tex_hit_right if _fly_dir >= 0 else _tex_hit_left
 
 
 func step_cat(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float) -> bool:
@@ -71,14 +66,16 @@ func step_cat(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float)
 			reset_physics_interpolation()
 		return true
 
-	# HIT_FLYING: arcs upward and flips off-screen while Der Flohwalzer plays
-	world_x = fposmod(world_x + _vel_x * delta, WORLD_WIDTH)
-	_vel_y += FLY_GRAVITY * delta
-	_fly_y += _vel_y * delta
+	world_x = fposmod(world_x + float(_fly_dir) * CAT_FLOAT_SPEED * delta, WORLD_WIDTH)
+	_fly_y -= CAT_FLOAT_SPEED * delta
 	var fly_rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
 	position = Vector2(cam_x + fly_rel_x, _fly_y)
 	if cam_wrapped:
 		reset_physics_interpolation()
+
+	if _fly_y <= -10.0 or absf(fly_rel_x) >= half_view_w + 16.0:
+		queue_free()
+		return false
 	return true
 
 

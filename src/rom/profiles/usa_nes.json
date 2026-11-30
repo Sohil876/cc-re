@@ -2,7 +2,7 @@
   "profile_id": "usa_nes",
   "pack_id": "classic_usa",
   "display_name": "City Connection (USA NES)",
-  "baker_version": 1,
+  "baker_version": 2,
   "rom_crc32": "AE8666B4",
   "rom_sha256": "590535e8cda84cb4054425539bc320c16307f141d688b57f258a162dedc8888f",
   "prg_size": 32768,

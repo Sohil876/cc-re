@@ -2,52 +2,42 @@ class_name BalloonPickup
 extends Node2D
 
 const WORLD_WIDTH: float = 1024.0
-const MAX_LIFETIME: float = 20.0
-const ANIM_INTERVAL: float = 0.22
+const DRIFT_SPEED: float = 14.0  # Gentle horizontal drift matching NES sub_99AE + sub_9A26
 
 @onready var sprite: Sprite2D = $Sprite
 
 var world_x: float = 0.0
 var tier: int = 0
-var road_y: float = 72.0
-
-var _tex_a: Texture2D
-var _tex_b: Texture2D
-var _age: float = 0.0
+var float_y: float = 56.0
+var drift_dir: int = -1
 var _collected: bool = false
 
 
 func _ready() -> void:
-	_tex_a = AssetManager.get_sprite_texture("objects/balloon")
-	_tex_b = AssetManager.get_sprite_texture("objects/balloon_alt")
-	sprite.texture = _tex_a
+	sprite.texture = AssetManager.get_sprite_texture("objects/balloon")
 	sprite.texture_filter = AssetManager.get_active_filter_mode()
 
 
-func setup(wx: float, spawn_tier: int, tier_y: float, cam_x: float) -> void:
+func setup(wx: float, spawn_tier: int, tier_y: float, move_dir: int, cam_x: float) -> void:
 	world_x = fposmod(wx, WORLD_WIDTH)
 	tier = spawn_tier
-	road_y = tier_y
-	_age = 0.0
+	# Matches NES dat_9A38 ($30/$60/$90/$C0): floats 16 px above the tier road
+	float_y = tier_y - 16.0
+	drift_dir = -1 if move_dir < 0 else 1
 	_collected = false
-	sprite.texture = _tex_a
-	position = Vector2(_wrap_near(world_x, cam_x), road_y)
+	position = Vector2(_wrap_near(world_x, cam_x), float_y)
 	reset_physics_interpolation()
 
 
 func step_balloon(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float) -> bool:
 	if _collected:
 		return false
-	_age += delta
+	world_x = fposmod(world_x + float(drift_dir) * DRIFT_SPEED * delta, WORLD_WIDTH)
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-	if _age >= MAX_LIFETIME or absf(rel_x) > half_view_w + 170.0:
+	if absf(rel_x) > half_view_w + 56.0:
 		queue_free()
 		return false
-
-	var frame_idx: int = int(_age / ANIM_INTERVAL) % 2
-	sprite.texture = _tex_a if frame_idx == 0 else _tex_b
-	var bob_y: float = sin(_age * 4.5) * 2.5
-	position = Vector2(cam_x + rel_x, road_y + bob_y)
+	position = Vector2(cam_x + rel_x, float_y)
 	if cam_wrapped:
 		reset_physics_interpolation()
 	return true
@@ -57,8 +47,8 @@ func overlaps_player(player_wx: float, player_y: float) -> bool:
 	if _collected:
 		return false
 	var dx: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
-	var dy: float = absf((road_y - 10.0) - (player_y - 8.0))
-	return dx <= 14.0 and dy <= 14.0
+	var dy: float = absf((float_y - 8.0) - (player_y - 8.0))
+	return dx <= 15.0 and dy <= 15.0
 
 
 func collect() -> void:

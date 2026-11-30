@@ -9,8 +9,7 @@ enum SpikeState {
 }
 
 const WORLD_WIDTH: float = 1024.0
-const RISING_DURATION: float = 0.65
-const MAX_LIFETIME: float = 11.0
+const RISING_DURATION: float = 0.533  # Exact NES $20 frames at 60 Hz
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -57,26 +56,21 @@ func step_spike(
 	player_airborne: bool
 ) -> bool:
 	_age += delta
-	if state == SpikeState.RISING:
-		# Subtle warning flicker while emerging from highway
-		sprite.visible = (int(_age * 24.0) % 2 == 0)
-		if _age >= RISING_DURATION:
-			state = SpikeState.FULL
-			sprite.texture = _tex_full
-			sprite.position = Vector2(0.0, -8.0)
-			sprite.visible = true
-	else:
-		# Detect clean jump-over for stage secret hooks
-		if not _jumped_tracked and player_airborne:
-			var dx_p: float = absf(
-				wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-			)
-			if dx_p <= 10.0 and player_y < road_y - 12.0 and player_y >= road_y - 44.0:
-				_jumped_tracked = true
-				jumped_over.emit(self)
+	if state == SpikeState.RISING and _age >= RISING_DURATION:
+		state = SpikeState.FULL
+		sprite.texture = _tex_full
+		sprite.position = Vector2(0.0, -8.0)
 
+	# Matches NES loc_98E4: jumping cleanly over a spike resets linger timer ($29 = 0)
+	if not _jumped_tracked and player_airborne:
+		var dx_p: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
+		if dx_p <= 10.0 and player_y < road_y - 10.0 and player_y >= road_y - 46.0:
+			_jumped_tracked = true
+			jumped_over.emit(self)
+
+	# Matches NES loc_98DD: spikes never retract; they despawn once scrolled off-screen
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-	if _age >= MAX_LIFETIME or absf(rel_x) > half_view_w + 130.0:
+	if absf(rel_x) > half_view_w + 48.0:
 		queue_free()
 		return false
 

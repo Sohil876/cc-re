@@ -3,10 +3,9 @@ extends RefCounted
 
 const CPU_HZ: float = 1789773.0
 const SAMPLE_RATE: int = 24000
-const SAMPLES_PER_FRAME: int = 400  # Exact 24000 / 60 fps (100 per quarter-frame)
-const HP_POLE: float = 0.993  # ~28 Hz high-pass to eliminate DC clicks
+const SAMPLES_PER_FRAME: int = 400
+const HP_POLE: float = 0.993
 
-# 4 duty cycles x 8 steps, stored flat so it is a valid GDScript constant expression
 const DUTY_TABLE: PackedByteArray = [
 	0,
 	1,
@@ -230,7 +229,6 @@ class ApuChannel:
 		out.fill(0)
 		var cps: float = CPU_HZ / float(SAMPLE_RATE)
 		for q in range(4):
-			# Quarter-frame envelope
 			var v: int = reg4000 & 0x0F
 			var env_loop: bool = (reg4000 & 0x20) != 0
 			if env_start:
@@ -246,7 +244,6 @@ class ApuChannel:
 			else:
 				env_div -= 1
 
-			# Half-frame sweep (q == 1 or 3)
 			if (q == 1 or q == 3) and (ch_type == 0x00 or ch_type == 0x10):
 				var sw_en: bool = (reg4001 & 0x80) != 0
 				var sw_per: int = (reg4001 >> 4) & 7
@@ -362,18 +359,21 @@ static func bake_track_to_wav(
 		var has_tri := false
 		var has_noi := false
 		for ch in chs:
-			if ch.ch_type == 0x00:
-				ch.render_frame(p1_buf)
-				has_p1 = true
-			elif ch.ch_type == 0x10:
-				ch.render_frame(p2_buf)
-				has_p2 = true
-			elif ch.ch_type == 0x20:
-				ch.render_frame(tri_buf)
-				has_tri = true
-			elif ch.ch_type == 0x30:
-				ch.render_frame(noi_buf)
-				has_noi = true
+			if ch.done:
+				continue
+			match ch.ch_id:
+				0:
+					ch.render_frame(p1_buf)
+					has_p1 = true
+				1:
+					ch.render_frame(p2_buf)
+					has_p2 = true
+				2:
+					ch.render_frame(tri_buf)
+					has_tri = true
+				3:
+					ch.render_frame(noi_buf)
+					has_noi = true
 
 		var chunk := PackedByteArray()
 		chunk.resize(SAMPLES_PER_FRAME * 2)

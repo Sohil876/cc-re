@@ -9,6 +9,9 @@ signal import_completed
 @onready var status_label: Label = $SafeMargin/Center/PanelBox/StatusLabel
 @onready var rom_dialog: FileDialog = $RomFileDialog
 
+var auto_rebake_rom_path: String = ""
+var auto_rebake_notice: String = ""
+
 var _bake_thread: Thread = null
 var _is_baking: bool = false
 
@@ -31,6 +34,12 @@ func _ready() -> void:
 		rom_dialog.filters = PackedStringArray(["*.* ; All Files"])
 	else:
 		rom_dialog.filters = PackedStringArray(["*.nes ; NES ROM Files", "*.* ; All Files"])
+
+	if not auto_rebake_rom_path.is_empty():
+		status_label.text = "Updating baked assets..."
+		call_deferred("_on_rom_file_selected", auto_rebake_rom_path)
+	elif not auto_rebake_notice.is_empty():
+		status_label.text = auto_rebake_notice
 
 
 func _exit_tree() -> void:

@@ -2,10 +2,10 @@ extends Node
 
 signal packs_reloaded
 
-var _manifests: Dictionary = {}  # pack_id -> Dictionary
-var _core_textures: Dictionary = {}  # key -> ImageTexture
-var _stage_textures: Dictionary = {}  # key -> ImageTexture
-var _audio_cache: Dictionary = {}  # key -> AudioStreamWAV
+var _manifests: Dictionary = {}
+var _core_textures: Dictionary = {}
+var _stage_textures: Dictionary = {}
+var _audio_cache: Dictionary = {}
 var _road_layouts_cache: Dictionary = {}
 var _loaded_stage_slug: String = ""
 
@@ -36,6 +36,31 @@ func reload_packs() -> void:
 
 func has_ready_base_pack() -> bool:
 	return not _manifests.is_empty()
+
+
+func get_outdated_pack_info() -> Dictionary:
+	var profiles_by_id: Dictionary = {}
+	for prof in RomVerifier.load_all_profiles():
+		profiles_by_id[String(prof.get("profile_id", ""))] = prof
+
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var m: Dictionary = _manifests[pack_id]
+		var prof_id: String = String(m.get("rom_profile", ""))
+		if not profiles_by_id.has(prof_id):
+			continue
+		var latest_ver: int = int(profiles_by_id[prof_id].get("baker_version", 1))
+		var cur_ver: int = int(m.get("baker_version", 0))
+		if cur_ver < latest_ver:
+			var sha: String = String(m.get("rom_sha256", ""))
+			var cached_rom := "%s/%s.nes" % [PackBaker.ROMS_CACHE_ROOT, sha]
+			return {
+				"pack_id": pack_id,
+				"cached_rom_path":
+				cached_rom if (not sha.is_empty() and FileAccess.file_exists(cached_rom)) else "",
+			}
+	return {}
 
 
 func get_active_filter_mode() -> CanvasItem.TextureFilter:
@@ -97,7 +122,6 @@ func get_sprite_texture(key: String) -> ImageTexture:
 
 
 func build_strip_sprite_frames(anim_specs: Dictionary) -> SpriteFrames:
-	# anim_specs: anim_name -> [sprite_key: String, fps: float, loop: bool]
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
@@ -178,7 +202,6 @@ func get_road_layout(layout_index: int) -> Dictionary:
 
 	var idx: int = layout_index
 	if idx >= layouts.size():
-		# Matches NES sub_A160: after layout 15, cycle layouts 8..15
 		idx = 8 + ((idx - 8) % maxi(1, layouts.size() - 8))
 	return {
 		"width_tiles": int(_road_layouts_cache.get("width_tiles", 128)),

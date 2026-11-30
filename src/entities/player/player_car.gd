@@ -107,8 +107,8 @@ func set_parked_visual() -> void:
 		sprite.frame = 0
 
 
-func set_crashed_hidden(hidden: bool) -> void:
-	sprite.visible = not hidden
+func set_crashed_hidden(is_hidden: bool) -> void:
+	sprite.visible = not is_hidden
 
 
 func is_airborne() -> bool:
