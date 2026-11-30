@@ -1,0 +1,21 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Never commit copyrighted ROMs or locally baked packs
+*.nes
+*.fds
+*.rom
+/out/
+/packs/
+
+# Never commit disassembly, dumps, and local audio/asset bakes
+*.asm
+*.chr
+*.prg
+*.wav
+
+# Never commit Android signing keys or local export credentials
+*.keystore
+*.jks
+export_presets.cfg
