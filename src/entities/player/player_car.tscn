@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/entities/player/player_car.gd" id="1_car"]
+
+[node name="PlayerCar" type="Node2D"]
+z_index = 20
+script = ExtResource("1_car")
+
+[node name="CarSprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -8)

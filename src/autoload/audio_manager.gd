@@ -1,5 +1,7 @@
 extends Node
 
+signal bgm_finished(key: String)
+
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
 const SFX_POOL_SIZE := 6
@@ -17,6 +19,7 @@ func _ready() -> void:
 
 	_bgm_player = AudioStreamPlayer.new()
 	_bgm_player.bus = BUS_BGM
+	_bgm_player.finished.connect(_on_bgm_finished)
 	add_child(_bgm_player)
 
 	for _i in range(SFX_POOL_SIZE):
@@ -64,6 +67,10 @@ func stop_bgm() -> void:
 	_current_bgm_key = ""
 
 
+func is_bgm_playing() -> bool:
+	return _bgm_player.playing
+
+
 func play_sfx(key: String) -> void:
 	var stream := AssetManager.get_audio_stream(key)
 	if stream == null:
@@ -72,3 +79,10 @@ func play_sfx(key: String) -> void:
 	_sfx_cursor = (_sfx_cursor + 1) % _sfx_pool.size()
 	p.stream = stream
 	p.play()
+
+
+func _on_bgm_finished() -> void:
+	var finished_key := _current_bgm_key
+	_current_bgm_key = ""
+	if not finished_key.is_empty():
+		bgm_finished.emit(finished_key)

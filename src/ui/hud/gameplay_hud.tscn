@@ -1,0 +1,95 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/hud/gameplay_hud.gd" id="1_hud"]
+
+[node name="GameplayHud" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="TopStrip" type="ColorRect" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 36.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 44.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="StageLabel" type="Label" parent="SafeMargin/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "NEW YORK"
+
+[node name="PaintLabel" type="Label" parent="SafeMargin/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "ROAD 0%"
+
+[node name="OilLabel" type="Label" parent="SafeMargin/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "OIL 05"
+
+[node name="LivesBox" type="HBoxContainer" parent="SafeMargin/Row"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="LifeIcon" type="TextureRect" parent="SafeMargin/Row/LivesBox"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch_mode = 2
+
+[node name="LivesLabel" type="Label" parent="SafeMargin/Row/LivesBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "x3"
+
+[node name="Spacer" type="Control" parent="SafeMargin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="NextStageButton" type="Button" parent="SafeMargin/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+focus_mode = 0
+text = "NEXT"
+
+[node name="TitleButton" type="Button" parent="SafeMargin/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+focus_mode = 0
+text = "TITLE"
+
+[node name="BannerLabel" type="Label" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -12.0
+offset_right = 100.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+text = "STAGE CLEAR!"
+horizontal_alignment = 1
+vertical_alignment = 1

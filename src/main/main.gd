@@ -2,11 +2,22 @@ extends Node
 
 const BOOT_IMPORT_SCENE := preload("res://src/ui/boot/boot_import.tscn")
 const TITLE_SCENE := preload("res://src/ui/title/title_screen.tscn")
+const HIGHWAY_STAGE_SCENE := preload("res://src/stages/highway_stage.tscn")
+
+const STAGE_RESOURCES: Array[StageData] = [
+	preload("res://src/data/stages/01_new_york.tres"),
+	preload("res://src/data/stages/02_london.tres"),
+	preload("res://src/data/stages/03_paris.tres"),
+	preload("res://src/data/stages/04_frankfurt.tres"),
+	preload("res://src/data/stages/05_delhi.tres"),
+	preload("res://src/data/stages/06_tokyo.tres"),
+]
 
 @onready var scene_host: Node = $SceneHost
 
 var _saved_max_fps: int = 0
 var _render_paused: bool = false
+var _current_stage_idx: int = 0
 
 
 func _ready() -> void:
@@ -31,10 +42,13 @@ func _notification(what: int) -> void:
 				RenderingServer.render_loop_enabled = true
 
 
-func _swap_scene(packed: PackedScene) -> Node:
+func _swap_scene(packed: PackedScene, pre_add: Callable = Callable()) -> Node:
 	for child in scene_host.get_children():
+		scene_host.remove_child(child)
 		child.queue_free()
 	var inst := packed.instantiate()
+	if pre_add.is_valid():
+		pre_add.call(inst)
 	scene_host.add_child(inst)
 	return inst
 
@@ -52,5 +66,21 @@ func _show_title() -> void:
 
 
 func _on_play_requested() -> void:
-	# Stage 2 vertical slice will swap directly into HighwayStage here
-	print("PLAY requested — ready for Stage 2 HighwayStage!")
+	_current_stage_idx = 0
+	_start_stage(_current_stage_idx)
+
+
+func _start_stage(index: int) -> void:
+	var target_data: StageData = STAGE_RESOURCES[index % STAGE_RESOURCES.size()]
+	var stage: HighwayStage = _swap_scene(
+		HIGHWAY_STAGE_SCENE,
+		func(node: Node) -> void: (node as HighwayStage).stage_data = target_data
+	)
+	stage.stage_completed.connect(_on_stage_advance)
+	stage.next_stage_requested.connect(_on_stage_advance)
+	stage.exit_to_title_requested.connect(_show_title)
+
+
+func _on_stage_advance(_completed: StageData = null) -> void:
+	_current_stage_idx = (_current_stage_idx + 1) % STAGE_RESOURCES.size()
+	call_deferred("_start_stage", _current_stage_idx)
