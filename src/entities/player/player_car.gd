@@ -30,8 +30,8 @@ var current_tier: int = 0
 var state: MoveState = MoveState.GROUNDED
 
 var _tier_y: Array[float] = [72.0, 120.0, 168.0, 216.0]
-var _stage_query: Callable = Callable()  # func(wx: float, tier: int) -> bool
-var _paint_cb: Callable = Callable()  # func(wx: float, tier: int, forgive_px: float) -> void
+var _stage_query: Callable = Callable()
+var _paint_cb: Callable = Callable()
 
 var _is_turning: bool = false
 var _wheelie_timer: float = 0.0
@@ -42,6 +42,7 @@ var _state_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _drop_ignore_tier: int = -1
+var _invuln_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -88,6 +89,8 @@ func setup_for_stage(
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
 	_drop_ignore_tier = -1
+	_invuln_timer = 0.0
+	sprite.visible = true
 
 	position = Vector2(world_x, _tier_y[current_tier])
 	reset_physics_interpolation()
@@ -98,6 +101,7 @@ func setup_for_stage(
 func set_parked_visual() -> void:
 	if sprite.sprite_frames == null:
 		return
+	sprite.visible = true
 	sprite.flip_h = (facing < 0)
 	if sprite.sprite_frames.has_animation("drive"):
 		sprite.animation = "drive"
@@ -105,7 +109,19 @@ func set_parked_visual() -> void:
 		sprite.frame = 0
 
 
+func trigger_temp_hit(duration: float = 1.6) -> void:
+	_invuln_timer = duration
+
+
+func is_invulnerable() -> bool:
+	return _invuln_timer > 0.0
+
+
 func step_physics(delta: float, inp: InputState) -> void:
+	if _invuln_timer > 0.0:
+		_invuln_timer = maxf(0.0, _invuln_timer - delta)
+		sprite.visible = true if _invuln_timer <= 0.0 else (int(_invuln_timer * 20.0) % 2 == 0)
+
 	# 1. Horizontal steering, 180-degree turnaround, and boost
 	if inp.turn_request != 0 and inp.turn_request != facing:
 		facing = inp.turn_request
@@ -286,7 +302,6 @@ func _update_animation() -> void:
 	if sprite.sprite_frames == null:
 		return
 
-	# Part 1 of turnaround: full 180-degree spin (matches NES dat_920C / dat_921C flip polarity)
 	if _is_turning and sprite.sprite_frames.has_animation("turn"):
 		sprite.flip_h = (facing > 0)
 		sprite.animation = "turn"
@@ -298,7 +313,6 @@ func _update_animation() -> void:
 
 	sprite.flip_h = (facing < 0)
 
-	# Part 2 of turnaround: post-spin wheelie bounce on the ground (matches NES sub_9137)
 	if (
 		state == MoveState.GROUNDED
 		and _wheelie_timer > 0.0

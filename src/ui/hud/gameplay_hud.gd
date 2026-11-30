@@ -5,6 +5,7 @@ signal next_stage_requested
 signal title_requested
 
 @onready var safe_margin: MarginContainer = $SafeMargin
+@onready var score_label: Label = $SafeMargin/Row/ScoreLabel
 @onready var stage_label: Label = $SafeMargin/Row/StageLabel
 @onready var paint_label: Label = $SafeMargin/Row/PaintLabel
 @onready var oil_label: Label = $SafeMargin/Row/OilLabel
@@ -26,6 +27,10 @@ func _ready() -> void:
 
 	next_btn.pressed.connect(func() -> void: next_stage_requested.emit())
 	title_btn.pressed.connect(func() -> void: title_requested.emit())
+
+
+func set_score(score: int) -> void:
+	score_label.text = "1UP %06d" % maxi(0, score)
 
 
 func set_stage_name(stage_name: String) -> void:

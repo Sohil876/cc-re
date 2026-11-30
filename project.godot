@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 SettingsManager="*uid://d3ei2j8cmpl4d"
 AssetManager="*uid://crw2meuakkkj4"
 AudioManager="*uid://i70vyepkxdma"
+GameState="*uid://p70ujkh5s63s"
 
 [display]
 

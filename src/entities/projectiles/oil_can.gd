@@ -12,6 +12,7 @@ var world_x: float = 0.0
 var vel_x: float = 0.0
 var vel_y: float = 0.0
 var _age: float = 0.0
+var _consumed: bool = false
 
 
 func _ready() -> void:
@@ -25,6 +26,8 @@ func launch(
 	world_x = fposmod(start_world_x, WORLD_WIDTH)
 	vel_x = float(facing) * DEFAULT_SPEED
 	vel_y = AIR_FALL_SPEED if is_airborne else 0.0
+	_age = 0.0
+	_consumed = false
 	position = Vector2(_wrap_near(world_x, cam_x), start_y)
 	reset_physics_interpolation()
 
@@ -32,9 +35,11 @@ func launch(
 func step_projectile(
 	delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float, floor_y: float
 ) -> bool:
+	if _consumed:
+		return false
 	_age += delta
 	if _age >= MAX_LIFETIME:
-		queue_free()
+		consume()
 		return false
 
 	world_x = fposmod(world_x + vel_x * delta, WORLD_WIDTH)
@@ -42,13 +47,24 @@ func step_projectile(
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
 
 	if absf(rel_x) > half_view_w + 24.0 or next_y >= floor_y:
-		queue_free()
+		consume()
 		return false
 
 	position = Vector2(cam_x + rel_x, next_y)
 	if cam_wrapped:
 		reset_physics_interpolation()
 	return true
+
+
+func is_active() -> bool:
+	return not _consumed
+
+
+func consume() -> void:
+	if _consumed:
+		return
+	_consumed = true
+	queue_free()
 
 
 static func _wrap_near(wx: float, cam_x: float) -> float:

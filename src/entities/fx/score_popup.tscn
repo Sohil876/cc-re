@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/entities/fx/score_popup.gd" id="1_pop"]
+
+[node name="ScorePopup" type="Node2D"]
+z_index = 30
+script = ExtResource("1_pop")
+
+[node name="Sprite" type="Sprite2D" parent="."]

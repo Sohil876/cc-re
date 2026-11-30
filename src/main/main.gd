@@ -66,6 +66,7 @@ func _show_title() -> void:
 
 
 func _on_play_requested() -> void:
+	GameState.start_new_game()
 	_current_stage_idx = 0
 	_start_stage(_current_stage_idx)
 
