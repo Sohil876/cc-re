@@ -5,12 +5,30 @@ const TITLE_SCENE := preload("res://src/ui/title/title_screen.tscn")
 
 @onready var scene_host: Node = $SceneHost
 
+var _saved_max_fps: int = 0
+var _render_paused: bool = false
+
 
 func _ready() -> void:
 	if AssetManager.has_ready_base_pack():
 		_show_title()
 	else:
 		_show_boot_import()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			if not _render_paused:
+				_saved_max_fps = Engine.max_fps
+				_render_paused = true
+				RenderingServer.render_loop_enabled = false
+				Engine.max_fps = 30
+		NOTIFICATION_APPLICATION_RESUMED:
+			if _render_paused:
+				_render_paused = false
+				Engine.max_fps = _saved_max_fps
+				RenderingServer.render_loop_enabled = true
 
 
 func _swap_scene(packed: PackedScene) -> Node:
