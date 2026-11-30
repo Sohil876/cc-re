@@ -1,0 +1,173 @@
+extends Node
+
+signal packs_reloaded
+
+var _manifests: Dictionary = {}  # pack_id -> Dictionary
+var _core_textures: Dictionary = {}  # key -> ImageTexture
+var _stage_textures: Dictionary = {}  # key -> ImageTexture
+var _audio_cache: Dictionary = {}  # key -> AudioStreamWAV
+var _loaded_stage_slug: String = ""
+
+
+func _ready() -> void:
+	PackBaker.cleanup_temp_files()
+	reload_packs()
+
+
+func reload_packs() -> void:
+	_manifests.clear()
+	_core_textures.clear()
+	_stage_textures.clear()
+	_audio_cache.clear()
+	_loaded_stage_slug = ""
+
+	for pack_id in SettingsManager.pack_stack:
+		var mpath := "%s/%s/pack.json" % [PackBaker.PACKS_ROOT, pack_id]
+		if not FileAccess.file_exists(mpath):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(mpath))
+		if parsed is Dictionary:
+			_manifests[pack_id] = parsed
+
+	packs_reloaded.emit()
+
+
+func has_ready_base_pack() -> bool:
+	return not _manifests.is_empty()
+
+
+func get_active_filter_mode() -> CanvasItem.TextureFilter:
+	for pack_id in SettingsManager.pack_stack:
+		if _manifests.has(pack_id):
+			var mode: String = String(_manifests[pack_id].get("texture_filter", "nearest"))
+			return (
+				CanvasItem.TEXTURE_FILTER_LINEAR
+				if mode == "linear"
+				else CanvasItem.TEXTURE_FILTER_NEAREST
+			)
+	return CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func get_ui_meta(key: String) -> Dictionary:
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var ui_map: Dictionary = _manifests[pack_id].get("ui", {})
+		if ui_map.has(key):
+			return ui_map[key]
+	return {}
+
+
+func get_ui_texture(key: String) -> ImageTexture:
+	var cache_key := "ui:" + key
+	if _core_textures.has(cache_key):
+		return _core_textures[cache_key]
+	var found := _resolve_in_section("ui", key)
+	if found.is_empty():
+		return null
+	var tex := _load_texture(found["abs_path"])
+	if tex != null:
+		_core_textures[cache_key] = tex
+	return tex
+
+
+func get_sprite_texture(key: String) -> ImageTexture:
+	var cache_key := "sp:" + key
+	if _core_textures.has(cache_key):
+		return _core_textures[cache_key]
+	var found := _resolve_in_section("sprites", key)
+	if found.is_empty():
+		return null
+	var tex := _load_texture(found["abs_path"])
+	if tex != null:
+		_core_textures[cache_key] = tex
+	return tex
+
+
+func load_stage_cache(stage_slug: String) -> Dictionary:
+	if _loaded_stage_slug != stage_slug:
+		_stage_textures.clear()
+		_loaded_stage_slug = stage_slug
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var stages: Dictionary = _manifests[pack_id].get("stages", {})
+		if stages.has(stage_slug):
+			return stages[stage_slug]
+	return {}
+
+
+func get_stage_texture(stage_slug: String, field: String) -> ImageTexture:
+	var cache_key := "st:%s:%s" % [stage_slug, field]
+	if _stage_textures.has(cache_key):
+		return _stage_textures[cache_key]
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var stages: Dictionary = _manifests[pack_id].get("stages", {})
+		if stages.has(stage_slug) and stages[stage_slug].has(field):
+			var rel: String = String(stages[stage_slug][field])
+			var abs_path := "%s/%s/%s" % [PackBaker.PACKS_ROOT, pack_id, rel]
+			var tex := _load_texture(abs_path)
+			if tex != null:
+				_stage_textures[cache_key] = tex
+				return tex
+	return null
+
+
+func get_audio_stream(key: String) -> AudioStreamWAV:
+	var resolved_key := _resolve_audio_alias(key)
+	if _audio_cache.has(resolved_key):
+		return _audio_cache[resolved_key]
+
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var audio_map: Dictionary = _manifests[pack_id].get("audio", {})
+		if audio_map.has(resolved_key):
+			var meta: Dictionary = audio_map[resolved_key]
+			var abs_path := "%s/%s/%s" % [PackBaker.PACKS_ROOT, pack_id, String(meta["path"])]
+			if not FileAccess.file_exists(abs_path):
+				continue
+			var wav := AudioStreamWAV.load_from_file(abs_path)
+			if wav == null:
+				continue
+			if bool(meta.get("loop", false)):
+				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				wav.loop_begin = int(meta.get("loop_begin", 0))
+				wav.loop_end = int(meta.get("loop_end", 0))
+			else:
+				wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			_audio_cache[resolved_key] = wav
+			return wav
+	return null
+
+
+func _resolve_audio_alias(key: String) -> String:
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var aliases: Dictionary = _manifests[pack_id].get("audio_aliases", {})
+		if aliases.has(key):
+			return String(aliases[key])
+	return key
+
+
+func _resolve_in_section(section: String, key: String) -> Dictionary:
+	for pack_id in SettingsManager.pack_stack:
+		if not _manifests.has(pack_id):
+			continue
+		var sec: Dictionary = _manifests[pack_id].get(section, {})
+		if sec.has(key):
+			var rel: String = String(sec[key]["path"])
+			var abs_path := "%s/%s/%s" % [PackBaker.PACKS_ROOT, pack_id, rel]
+			if FileAccess.file_exists(abs_path):
+				return {"pack_id": pack_id, "meta": sec[key], "abs_path": abs_path}
+	return {}
+
+
+func _load_texture(abs_path: String) -> ImageTexture:
+	var img := Image.load_from_file(abs_path)
+	if img == null or img.is_empty():
+		return null
+	return ImageTexture.create_from_image(img)

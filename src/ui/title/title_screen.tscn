@@ -1,0 +1,84 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/title/title_screen.gd" id="1_title"]
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="BackdropFill" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.925, 0.933, 0.925, 1)
+
+[node name="ArtCenter" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NesFrame" type="Control" parent="ArtCenter"]
+custom_minimum_size = Vector2(256, 240)
+layout_mode = 2
+
+[node name="TitleBg" type="TextureRect" parent="ArtCenter/NesFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch_mode = 2
+
+[node name="DriverOverlay" type="TextureRect" parent="ArtCenter/NesFrame"]
+layout_mode = 0
+stretch_mode = 2
+
+[node name="CursorIcon" type="TextureRect" parent="ArtCenter/NesFrame"]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 144.0
+offset_right = 88.0
+offset_bottom = 152.0
+stretch_mode = 2
+
+[node name="SafeOverlay" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="RightControls" type="VBoxContainer" parent="SafeOverlay"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+theme_override_constants/separation = 6
+
+[node name="PlayButton" type="Button" parent="SafeOverlay/RightControls"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "PLAY"
+
+[node name="SfxTestButton" type="Button" parent="SafeOverlay/RightControls"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "TEST SFX"
+
+[node name="ReimportButton" type="Button" parent="SafeOverlay/RightControls"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "RE-IMPORT ROM"

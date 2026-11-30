@@ -1,0 +1,109 @@
+{
+  "profile_id": "usa_nes",
+  "pack_id": "classic_usa",
+  "display_name": "City Connection (USA NES)",
+  "baker_version": 1,
+  "rom_crc32": "AE8666B4",
+  "rom_sha256": "590535e8cda84cb4054425539bc320c16307f141d688b57f258a162dedc8888f",
+  "prg_size": 32768,
+  "chr_size": 32768,
+  "cpu_base": "0x8000",
+  "stages": [
+    "01_new_york",
+    "02_london",
+    "03_paris",
+    "04_frankfurt",
+    "05_delhi",
+    "06_tokyo"
+  ],
+  "addresses": {
+    "base_palette": "0x8229",
+    "stage_palettes": "0x9D62",
+    "stage_bank_flags": "0xA04A",
+    "stage_rle_lut": "0xA03A",
+    "stage_nt_ptrs": "0xA148",
+    "player_offsets": "0x92A0",
+    "player_frames": "0x92AC",
+    "police_frames": "0xDED9",
+    "objects_2x2": "0x9751",
+    "road_layout_ptrs": "0xD984",
+    "road_layout_count": 16,
+    "title_palette": "0x87A8",
+    "title_nametable": "0x8AB8",
+    "title_driver_1p": "0x8F64",
+    "title_driver_2p": "0x8F07",
+    "title_bank": 3,
+    "title_cursor_tile": "0xE2",
+    "bonus_bank": 2
+  },
+  "stage_overrides": {
+    "sunset_stage_index": 4,
+    "sunset_sky_nes": "0x07",
+    "paris_sp1_color1_nes": "0x37"
+  },
+  "police_variants": [
+    { "name": "police_new_york", "bank": 0, "tile_delta": "0x00", "sp1_override": -1, "stages": ["01_new_york"] },
+    { "name": "police_europe",   "bank": 0, "tile_delta": "0x25", "sp1_override": -1, "stages": ["02_london", "04_frankfurt"] },
+    { "name": "police_paris",    "bank": 1, "tile_delta": "0x25", "sp1_override": "0x37", "stages": ["03_paris"] },
+    { "name": "police_delhi",    "bank": 1, "tile_delta": "0x00", "sp1_override": -1, "stages": ["05_delhi"] },
+    { "name": "police_tokyo",    "bank": 1, "tile_delta": "0x25", "sp1_override": -1, "stages": ["06_tokyo"] }
+  ],
+  "clear_cards": [
+    {
+      "name": "clear_after_ny_london",
+      "pal_addr": "0xD904", "spr_addr": "0xD654", "attr_addr": "0xD804", "tile_addr": "0xD544",
+      "start_row": 16, "rows": 8, "after_stages": ["01_new_york", "02_london"]
+    },
+    {
+      "name": "clear_after_paris_frankfurt",
+      "pal_addr": "0xD924", "spr_addr": "0xD6BD", "attr_addr": "0xD844", "tile_addr": "0xD584",
+      "start_row": 16, "rows": 8, "after_stages": ["03_paris", "04_frankfurt"]
+    },
+    {
+      "name": "clear_after_delhi",
+      "pal_addr": "0xD964", "spr_addr": "0xD793", "attr_addr": "0xD8C4", "tile_addr": "0xD614",
+      "start_row": 18, "rows": 8, "after_stages": ["05_delhi"]
+    },
+    {
+      "name": "clear_after_tokyo",
+      "pal_addr": "0xD944", "spr_addr": "0xD72E", "attr_addr": "0xD884", "tile_addr": "0xD5C4",
+      "start_row": 16, "rows": 10, "after_stages": ["06_tokyo"]
+    }
+  ],
+  "audio": {
+    "pitch_table": "0xA4AB",
+    "dur_table": "0xA4E7",
+    "sfx_ptrs": "0xA619",
+    "crash_noise_addr": "0xA63C",
+    "patches": [
+      { "addr": "0xA8F8", "expected": "0xF0", "value": "0xF1" }
+    ],
+    "bgm": [
+      { "key": "bgm/stage_even",   "path": "audio/bgm/stage_even.wav",   "channels": [[0, "0xA67C"], [2, "0xA749"], [3, "0xA83C"]] },
+      { "key": "bgm/stage_odd",    "path": "audio/bgm/stage_odd.wav",    "channels": [[0, "0xAA6F"], [2, "0xAAF8"], [3, "0xABE7"]] },
+      { "key": "bgm/cat_hit",      "path": "audio/bgm/cat_hit.wav",      "channels": [[0, "0xA8BF"], [1, "0xA90A"], [2, "0xA945"]] },
+      { "key": "bgm/fanfare",      "path": "audio/bgm/fanfare.wav",      "channels": [[0, "0xA94A"], [1, "0xA981"], [2, "0xA99C"]] },
+      { "key": "bgm/crash_jingle", "path": "audio/bgm/crash_jingle.wav", "channels": [[0, "0xA9A9"], [1, "0xA9E6"], [2, "0xAA09"]] }
+    ],
+    "sfx": [
+      { "key": "sfx/oil_pickup",  "index": 0 },
+      { "key": "sfx/chime_stun",  "index": 1 },
+      { "key": "sfx/oil_throw",   "index": 2 },
+      { "key": "sfx/pause",       "index": 3 },
+      { "key": "sfx/ui_tick",     "index": 4 },
+      { "key": "sfx/police_ram",  "index": 5 },
+      { "key": "sfx/bonk",        "index": 6 },
+      { "key": "sfx/jump",        "index": 7 },
+      { "key": "sfx/stage_start", "index": 8 },
+      { "key": "sfx/balloon",     "index": 9 },
+      { "key": "sfx/extra_life",  "index": 10 }
+    ],
+    "aliases": {
+      "bgm/title": "bgm/fanfare",
+      "bgm/stage_clear": "bgm/fanfare",
+      "sfx/police_stun": "sfx/chime_stun",
+      "sfx/secret_1up": "sfx/chime_stun",
+      "sfx/warp_pulse": "sfx/chime_stun"
+    }
+  }
+}
