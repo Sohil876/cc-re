@@ -42,6 +42,8 @@ z_index = 10
 
 [node name="Pickups" type="Node2D" parent="Entities"]
 
+[node name="Hazards" type="Node2D" parent="Entities"]
+
 [node name="PoliceCars" type="Node2D" parent="Entities"]
 
 [node name="PlayerCar" parent="Entities" instance=ExtResource("3_car")]

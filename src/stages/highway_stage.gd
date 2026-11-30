@@ -2,30 +2,52 @@ class_name HighwayStage
 extends Node2D
 
 signal stage_completed(stage_data: StageData)
+signal stage_warped(stages_to_skip: int)
 signal next_stage_requested
 signal exit_to_title_requested
+signal game_over_requested
+
+enum StageFlow {
+	READY,
+	PLAYING,
+	CAT_HIT,
+	CRASHED,
+	WARPING,
+	STAGE_CLEAR,
+	GAME_OVER,
+}
 
 const OIL_CAN_SCENE := preload("res://src/entities/projectiles/oil_can.tscn")
 const POLICE_CAR_SCENE := preload("res://src/entities/police/police_car.tscn")
 const OIL_PICKUP_SCENE := preload("res://src/entities/pickups/oil_pickup.tscn")
+const BALLOON_PICKUP_SCENE := preload("res://src/entities/pickups/balloon_pickup.tscn")
+const CAT_HAZARD_SCENE := preload("res://src/entities/hazards/cat_hazard.tscn")
+const ROAD_SPIKE_SCENE := preload("res://src/entities/hazards/road_spike.tscn")
 const SCORE_POPUP_SCENE := preload("res://src/entities/fx/score_popup.tscn")
+const CRASH_EXPLOSION_SCENE := preload("res://src/entities/fx/crash_explosion.tscn")
 
 const WORLD_WIDTH_TILES: int = 128
 const WORLD_WIDTH_PX: float = 1024.0
 const TILE_SIZE: int = 8
 const ROAD_COPIES: Array[int] = [-128, 0, 128]
 const MAX_ACTIVE_OIL: int = 2
-const MAX_ACTIVE_PICKUPS: int = 2
+const MAX_ACTIVE_OIL_PICKUPS: int = 2
 const READY_STEPS: int = 30
 const READY_STEP_TIME: float = 0.06
 const CLEAR_POST_MUSIC_PAUSE: float = 0.35
 const CLEAR_MAX_FALLBACK_SEC: float = 9.0
+const CAT_HIT_DURATION: float = 2.8
+const CRASH_FALLBACK_SEC: float = 4.0
+const WARP_DURATION: float = 1.8
+const GAME_OVER_DURATION: float = 2.6
 
 const RAM_SCORES: Array[int] = [1000, 2000, 3000, 4000]
 const CHAIN_KNOCK_SCORE: int = 5000
 const FRANKFURT_SECRET_SCORE: int = 9900
 const OIL_STUN_SCORE: int = 400
 const OIL_PICKUP_SCORE: int = 100
+const BALLOON_PICKUP_SCORE: int = 1000
+const WARP_BONUS_SCORE: int = 5000
 const ROAD_SCORE_STEP: int = 16
 
 @export var stage_data: StageData = preload("res://src/data/stages/01_new_york.tres")
@@ -37,6 +59,7 @@ const ROAD_SCORE_STEP: int = 16
 @onready var skyline_right: Sprite2D = $SkylineBackdrop/TileRight
 @onready var road_layer: TileMapLayer = $RoadLayer
 @onready var pickups_root: Node2D = $Entities/Pickups
+@onready var hazards_root: Node2D = $Entities/Hazards
 @onready var police_root: Node2D = $Entities/PoliceCars
 @onready var player_car: PlayerCar = $Entities/PlayerCar
 @onready var projectiles_root: Node2D = $Entities/Projectiles
@@ -52,23 +75,29 @@ var _total_paintable: int = 0
 var _painted_count: int = 0
 var _paint_score_accum: int = 0
 
-var _ready_active: bool = false
+var _flow: StageFlow = StageFlow.READY
+var _flow_timer: float = 0.0
+var _flow_subtimer: float = -1.0
+var _flow_emitted: bool = false
+var _warp_second_chime_played: bool = false
+
 var _ready_value: int = READY_STEPS
 var _ready_accum: float = 0.0
-
-var _stage_cleared: bool = false
-var _clear_emitted: bool = false
-var _clear_elapsed: float = 0.0
-var _clear_post_timer: float = -1.0
 var _camera_wrapped_this_tick: bool = false
 
 var _police_spawn_timer: float = 1.6
 var _oil_spawn_timer: float = 3.2
-var _ram_rng := RandomNumberGenerator.new()
+var _cat_spawn_timer: float = 6.5
+var _balloon_spawn_timer: float = 9.0
+var _tier_linger_time: float = 0.0
+var _last_player_tier: int = 0
+var _spike_cooldown: float = 0.0
+var _active_cat: CatHazard = null
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_ram_rng.randomize()
+	_rng.randomize()
 	player_car.oil_fired.connect(_on_player_oil_fired)
 	player_car.wrapped_seam.connect(_on_player_wrapped_seam)
 	hud.next_stage_requested.connect(func() -> void: next_stage_requested.emit())
@@ -77,6 +106,7 @@ func _ready() -> void:
 	GameState.score_changed.connect(_on_score_changed)
 	GameState.lives_changed.connect(_on_lives_changed)
 	GameState.oil_changed.connect(_on_oil_changed)
+	GameState.balloons_changed.connect(_on_balloons_changed)
 
 	load_stage(stage_data)
 
@@ -88,28 +118,20 @@ func _exit_tree() -> void:
 		GameState.lives_changed.disconnect(_on_lives_changed)
 	if GameState.oil_changed.is_connected(_on_oil_changed):
 		GameState.oil_changed.disconnect(_on_oil_changed)
+	if GameState.balloons_changed.is_connected(_on_balloons_changed):
+		GameState.balloons_changed.disconnect(_on_balloons_changed)
 
 
 func load_stage(data: StageData) -> void:
 	stage_data = data
-	_stage_cleared = false
-	_clear_emitted = false
-	_clear_elapsed = 0.0
-	_clear_post_timer = -1.0
 	_paint_score_accum = 0
-	_police_spawn_timer = 1.5
-	_oil_spawn_timer = 3.0
 	set_physics_process(true)
-	input_adapter.reset_inputs()
-	input_adapter.enabled = false
 
 	# Ensure player starts every new country with at least 5 oil cans
 	if GameState.oil_count < GameState.STARTING_OIL:
 		GameState.set_oil(GameState.STARTING_OIL)
 
-	for group in [projectiles_root, police_root, pickups_root, effects_root]:
-		for child in group.get_children():
-			child.queue_free()
+	_clear_dynamic_entities()
 
 	var stage_meta := AssetManager.load_stage_cache(stage_data.stage_slug)
 	var filter_mode := AssetManager.get_active_filter_mode()
@@ -125,11 +147,40 @@ func load_stage(data: StageData) -> void:
 	_build_road_tileset(stage_data.stage_slug, filter_mode)
 	_load_road_layout(stage_data.road_layout_index)
 
+	_place_player_at_start()
+
+	hud.set_score(GameState.score)
+	hud.set_stage_name(stage_data.display_name)
+	hud.set_paint_progress(_painted_count, _total_paintable)
+	hud.set_oil_count(GameState.oil_count)
+	hud.set_balloons(GameState.balloons)
+	hud.set_lives(GameState.lives)
+
+	_begin_ready_countdown()
+
+
+func _clear_dynamic_entities() -> void:
+	_active_cat = null
+	for group in [projectiles_root, police_root, hazards_root, pickups_root, effects_root]:
+		for child in group.get_children():
+			child.queue_free()
+
+
+func _reset_spawner_timers() -> void:
+	_police_spawn_timer = 1.6
+	_oil_spawn_timer = 3.0
+	_cat_spawn_timer = _rng.randf_range(5.5, 8.5)
+	_balloon_spawn_timer = _rng.randf_range(7.5, 11.0)
+	_tier_linger_time = 0.0
+	_spike_cooldown = 2.0
+	_last_player_tier = 0
+
+
+func _place_player_at_start() -> void:
 	var start_x: float = _find_safe_start_x(0)
 	player_car.setup_for_stage(
 		start_x, 0, _tier_y_px, Callable(self, "has_road_at"), Callable(self, "paint_road_at")
 	)
-
 	camera.position = Vector2(player_car.world_x, 120.0)
 	camera.make_current()
 	camera.reset_physics_interpolation()
@@ -137,20 +188,21 @@ func load_stage(data: StageData) -> void:
 	skyline_backdrop.position = Vector2(camera.position.x * 0.5, 48.0)
 	skyline_backdrop.reset_physics_interpolation()
 
-	hud.set_score(GameState.score)
-	hud.set_stage_name(stage_data.display_name)
-	hud.set_paint_progress(_painted_count, _total_paintable)
-	hud.set_oil_count(GameState.oil_count)
-	hud.set_lives(GameState.lives)
 
+func _respawn_in_stage() -> void:
+	# Preserves _road_grid, road_layer, and _painted_count just like NES sub_D2FC/sub_D333
+	_clear_dynamic_entities()
+	_place_player_at_start()
 	_begin_ready_countdown()
 
 
 func _begin_ready_countdown() -> void:
 	AudioManager.stop_bgm()
-	_ready_active = true
+	_flow = StageFlow.READY
+	_flow_emitted = false
 	_ready_value = READY_STEPS
 	_ready_accum = 0.0
+	_reset_spawner_timers()
 	input_adapter.enabled = false
 	input_adapter.reset_inputs()
 	player_car.set_parked_visual()
@@ -166,7 +218,7 @@ func _update_ready_banner() -> void:
 
 
 func _finish_ready_countdown() -> void:
-	_ready_active = false
+	_flow = StageFlow.PLAYING
 	hud.show_banner("")
 	input_adapter.reset_inputs()
 	input_adapter.enabled = true
@@ -243,7 +295,7 @@ func has_road_at(world_x: float, tier: int) -> bool:
 
 
 func paint_road_at(world_x: float, tier: int, forgiveness_px: float) -> void:
-	if _stage_cleared or tier < 0 or tier >= _road_grid.size():
+	if _flow != StageFlow.PLAYING or tier < 0 or tier >= _road_grid.size():
 		return
 	var wrapped_x: float = fposmod(world_x, WORLD_WIDTH_PX)
 	var col: int = int(floorf(wrapped_x / float(TILE_SIZE))) & 127
@@ -277,10 +329,10 @@ func _try_paint_col(tier: int, col: int) -> void:
 
 
 func _trigger_stage_clear() -> void:
-	_stage_cleared = true
-	_clear_emitted = false
-	_clear_elapsed = 0.0
-	_clear_post_timer = -1.0
+	_flow = StageFlow.STAGE_CLEAR
+	_flow_emitted = false
+	_flow_timer = 0.0
+	_flow_subtimer = -1.0
 	input_adapter.enabled = false
 	input_adapter.reset_inputs()
 	player_car.set_parked_visual()
@@ -288,34 +340,132 @@ func _trigger_stage_clear() -> void:
 	AudioManager.play_bgm("bgm/stage_clear", true)
 
 
+func _trigger_cat_hit(cat: CatHazard) -> void:
+	_flow = StageFlow.CAT_HIT
+	_flow_timer = CAT_HIT_DURATION
+	_active_cat = cat
+	input_adapter.enabled = false
+	input_adapter.reset_inputs()
+	player_car.set_parked_visual()
+	cat.trigger_hit(player_car.facing)
+	AudioManager.play_bgm("bgm/cat_hit", true)
+
+
+func _trigger_player_crash() -> void:
+	_flow = StageFlow.CRASHED
+	_flow_timer = 0.0
+	input_adapter.enabled = false
+	input_adapter.reset_inputs()
+	player_car.set_crashed_hidden(true)
+	AudioManager.play_sfx("sfx/crash_noise")
+	AudioManager.play_bgm("bgm/crash_jingle", true)
+
+	var exp_fx: CrashExplosion = CRASH_EXPLOSION_SCENE.instantiate()
+	effects_root.add_child(exp_fx)
+	exp_fx.setup(player_car.world_x, player_car.position.y - 8.0, camera.position.x)
+
+
+func _trigger_stage_warp() -> void:
+	_flow = StageFlow.WARPING
+	_flow_emitted = false
+	_flow_timer = 0.0
+	_warp_second_chime_played = false
+	input_adapter.enabled = false
+	input_adapter.reset_inputs()
+	player_car.set_parked_visual()
+	GameState.reset_balloons()
+	GameState.add_score(WARP_BONUS_SCORE)
+	_spawn_score_popup(player_car.world_x, player_car.position.y - 24.0, 4)
+	AudioManager.stop_bgm()
+	AudioManager.play_sfx("sfx/warp_pulse")
+	hud.show_banner("WARP!")
+
+
+func _handle_player_life_lost() -> void:
+	AudioManager.stop_bgm()
+	var remaining: int = GameState.lose_life()
+	if remaining > 0:
+		_respawn_in_stage()
+	else:
+		_flow = StageFlow.GAME_OVER
+		_flow_emitted = false
+		_flow_timer = GAME_OVER_DURATION
+		hud.show_banner("GAME OVER")
+
+
 func _physics_process(delta: float) -> void:
-	if _ready_active:
-		_ready_accum += delta
-		while _ready_accum >= READY_STEP_TIME and _ready_active:
-			_ready_accum -= READY_STEP_TIME
-			_ready_value -= 1
-			if _ready_value < 0:
-				_finish_ready_countdown()
-				return
-			_update_ready_banner()
-			if _ready_value > 0 and (_ready_value % 10) == 0:
-				AudioManager.play_sfx("sfx/ui_tick")
-		return
+	match _flow:
+		StageFlow.READY:
+			_ready_accum += delta
+			while _ready_accum >= READY_STEP_TIME and _flow == StageFlow.READY:
+				_ready_accum -= READY_STEP_TIME
+				_ready_value -= 1
+				if _ready_value < 0:
+					_finish_ready_countdown()
+					return
+				_update_ready_banner()
+				if _ready_value > 0 and (_ready_value % 10) == 0:
+					AudioManager.play_sfx("sfx/ui_tick")
 
-	if _stage_cleared:
-		if not _clear_emitted:
-			_clear_elapsed += delta
-			if _clear_post_timer < 0.0:
-				if not AudioManager.is_bgm_playing() or _clear_elapsed >= CLEAR_MAX_FALLBACK_SEC:
-					_clear_post_timer = CLEAR_POST_MUSIC_PAUSE
-			else:
-				_clear_post_timer -= delta
-				if _clear_post_timer <= 0.0:
-					_clear_emitted = true
+		StageFlow.PLAYING:
+			_step_playing(delta)
+
+		StageFlow.CAT_HIT:
+			var half_view_w: float = get_viewport_rect().size.x * 0.5
+			if is_instance_valid(_active_cat):
+				_active_cat.step_cat(delta, camera.position.x, false, half_view_w)
+			_flow_timer -= delta
+			if _flow_timer <= 0.0:
+				_handle_player_life_lost()
+
+		StageFlow.CRASHED:
+			for child in effects_root.get_children():
+				if child is CrashExplosion:
+					child.step_explosion(delta, camera.position.x, false)
+			_flow_timer += delta
+			if (
+				_flow_timer >= 0.35
+				and (not AudioManager.is_bgm_playing() or _flow_timer >= CRASH_FALLBACK_SEC)
+			):
+				_handle_player_life_lost()
+
+		StageFlow.WARPING:
+			for child in effects_root.get_children():
+				if child is ScorePopup:
+					child.step_popup(delta, camera.position.x, false)
+			if not _flow_emitted:
+				_flow_timer += delta
+				if not _warp_second_chime_played and _flow_timer >= 0.7:
+					_warp_second_chime_played = true
+					AudioManager.play_sfx("sfx/warp_pulse")
+				if _flow_timer >= WARP_DURATION:
+					_flow_emitted = true
 					set_physics_process(false)
-					stage_completed.emit(stage_data)
-		return
+					stage_warped.emit(2)
 
+		StageFlow.STAGE_CLEAR:
+			if not _flow_emitted:
+				_flow_timer += delta
+				if _flow_subtimer < 0.0:
+					if not AudioManager.is_bgm_playing() or _flow_timer >= CLEAR_MAX_FALLBACK_SEC:
+						_flow_subtimer = CLEAR_POST_MUSIC_PAUSE
+				else:
+					_flow_subtimer -= delta
+					if _flow_subtimer <= 0.0:
+						_flow_emitted = true
+						set_physics_process(false)
+						stage_completed.emit(stage_data)
+
+		StageFlow.GAME_OVER:
+			if not _flow_emitted:
+				_flow_timer -= delta
+				if _flow_timer <= 0.0:
+					_flow_emitted = true
+					set_physics_process(false)
+					game_over_requested.emit()
+
+
+func _step_playing(delta: float) -> void:
 	_camera_wrapped_this_tick = false
 	var inp := input_adapter.consume_state()
 	player_car.step_physics(delta, inp)
@@ -344,26 +494,72 @@ func _update_spawners(delta: float, half_view_w: float) -> void:
 			_police_spawn_timer = maxf(1.3, 2.5 - float(stage_data.stage_index) * 0.18)
 
 	# 2. Oil Can Pickups
-	if pickups_root.get_child_count() < MAX_ACTIVE_PICKUPS:
+	if _count_children_of_type(pickups_root, OilPickup) < MAX_ACTIVE_OIL_PICKUPS:
 		_oil_spawn_timer -= delta
 		if _oil_spawn_timer <= 0.0:
 			_spawn_oil_pickup(half_view_w)
-			_oil_spawn_timer = _ram_rng.randf_range(4.2, 6.2)
+			_oil_spawn_timer = _rng.randf_range(4.2, 6.2)
+
+	# 3. Balloons (max 1 active at a time)
+	if _count_children_of_type(pickups_root, BalloonPickup) < 1:
+		_balloon_spawn_timer -= delta
+		if _balloon_spawn_timer <= 0.0:
+			_spawn_balloon_pickup(half_view_w)
+			_balloon_spawn_timer = _rng.randf_range(8.5, 12.0)
+
+	# 4. Cats (max 1 active at a time)
+	if _count_children_of_type(hazards_root, CatHazard) < 1:
+		_cat_spawn_timer -= delta
+		if _cat_spawn_timer <= 0.0:
+			_spawn_cat_hazard(half_view_w)
+			_cat_spawn_timer = _rng.randf_range(6.5, 9.5)
+
+	# 5. Road Spikes (spawns ahead when lingering on a single tier)
+	if _spike_cooldown > 0.0:
+		_spike_cooldown -= delta
+	if player_car.current_tier != _last_player_tier:
+		_last_player_tier = player_car.current_tier
+		_tier_linger_time = 0.0
+	elif not player_car.is_airborne():
+		_tier_linger_time += delta
+		var linger_limit: float = maxf(2.8, 4.8 - float(stage_data.stage_index) * 0.3)
+		if (
+			_tier_linger_time >= linger_limit
+			and _spike_cooldown <= 0.0
+			and _count_children_of_type(hazards_root, RoadSpike) < 2
+		):
+			_spawn_road_spike()
+			_tier_linger_time = 0.0
+			_spike_cooldown = 3.2
+
+
+func _count_children_of_type(parent: Node, script_type: Variant) -> int:
+	var n: int = 0
+	for child in parent.get_children():
+		if is_instance_of(child, script_type):
+			n += 1
+	return n
+
+
+func _find_solid_road_ahead(base_wx: float, dir: int, tier: int) -> float:
+	for step in range(10):
+		var test_wx: float = fposmod(base_wx + float(dir * step * 12), WORLD_WIDTH_PX)
+		if has_road_at(test_wx, tier):
+			return test_wx
+	return -1.0
 
 
 func _spawn_police_car(half_view_w: float) -> void:
-	var spawn_ahead: bool = _ram_rng.randf() < 0.72
+	var spawn_ahead: bool = _rng.randf() < 0.72
 	var side: float = float(player_car.facing) if spawn_ahead else float(-player_car.facing)
 	var spawn_wx: float = fposmod(camera.position.x + side * (half_view_w + 22.0), WORLD_WIDTH_PX)
 
-	# Pick player's tier or an adjacent tier (matches NES dat_DD88)
-	var tier_delta: int = _ram_rng.randi_range(-1, 1)
+	var tier_delta: int = _rng.randi_range(-1, 1)
 	var spawn_tier: int = clampi(player_car.current_tier + tier_delta, 0, _tier_y_px.size() - 1)
 	if not has_road_at(spawn_wx, spawn_tier):
 		spawn_tier = _tier_y_px.size() - 1
 
-	# Oncoming cars drive toward player; rear spawns chase player
-	var oncoming: bool = (not spawn_ahead) or (_ram_rng.randf() < 0.75)
+	var oncoming: bool = (not spawn_ahead) or (_rng.randf() < 0.75)
 	var move_dir: int = int(-side) if oncoming else int(side)
 	var base_speed: float = 54.0 + float(stage_data.stage_index) * 5.0
 	var drive_speed: float = base_speed + (16.0 if oncoming else 6.0)
@@ -384,28 +580,65 @@ func _spawn_police_car(half_view_w: float) -> void:
 
 func _spawn_oil_pickup(half_view_w: float) -> void:
 	var base_wx: float = camera.position.x + float(player_car.facing) * (half_view_w + 32.0)
-	var candidate_tier: int = _ram_rng.randi_range(0, _tier_y_px.size() - 1)
-
-	# Find a solid road tile near spawn point so oil cans never float in mid-air
-	var spawn_wx: float = -1.0
-	for step in range(10):
-		var test_wx: float = fposmod(
-			base_wx + float(player_car.facing) * float(step * 12), WORLD_WIDTH_PX
-		)
-		if has_road_at(test_wx, candidate_tier):
-			spawn_wx = test_wx
-			break
+	var tier: int = _rng.randi_range(0, _tier_y_px.size() - 1)
+	var spawn_wx: float = _find_solid_road_ahead(base_wx, player_car.facing, tier)
 	if spawn_wx < 0.0:
-		candidate_tier = _tier_y_px.size() - 1
+		tier = _tier_y_px.size() - 1
 		spawn_wx = fposmod(base_wx, WORLD_WIDTH_PX)
 
 	var pickup: OilPickup = OIL_PICKUP_SCENE.instantiate()
 	pickups_root.add_child(pickup)
-	pickup.setup(spawn_wx, candidate_tier, _tier_y_px[candidate_tier], camera.position.x)
+	pickup.setup(spawn_wx, tier, _tier_y_px[tier], camera.position.x)
+
+
+func _spawn_balloon_pickup(half_view_w: float) -> void:
+	var base_wx: float = camera.position.x + float(player_car.facing) * (half_view_w + 36.0)
+	var tier: int = _rng.randi_range(0, _tier_y_px.size() - 1)
+	var spawn_wx: float = _find_solid_road_ahead(base_wx, player_car.facing, tier)
+	if spawn_wx < 0.0:
+		tier = _tier_y_px.size() - 1
+		spawn_wx = fposmod(base_wx, WORLD_WIDTH_PX)
+
+	var bal: BalloonPickup = BALLOON_PICKUP_SCENE.instantiate()
+	pickups_root.add_child(bal)
+	bal.setup(spawn_wx, tier, _tier_y_px[tier], camera.position.x)
+
+
+func _spawn_cat_hazard(half_view_w: float) -> void:
+	var base_wx: float = camera.position.x + float(player_car.facing) * (half_view_w + 26.0)
+	var tier: int = clampi(
+		player_car.current_tier + _rng.randi_range(-1, 1), 0, _tier_y_px.size() - 1
+	)
+	var spawn_wx: float = _find_solid_road_ahead(base_wx, player_car.facing, tier)
+	if spawn_wx < 0.0:
+		tier = _tier_y_px.size() - 1
+		spawn_wx = fposmod(base_wx, WORLD_WIDTH_PX)
+
+	var cat: CatHazard = CAT_HAZARD_SCENE.instantiate()
+	hazards_root.add_child(cat)
+	cat.setup(spawn_wx, tier, _tier_y_px[tier], camera.position.x)
+
+
+func _spawn_road_spike() -> void:
+	var tier: int = player_car.current_tier
+	# Spawn telegraphed rising spike ~124 px ahead on the player's current tier
+	var lead_dist: float = 124.0
+	var base_wx: float = player_car.world_x + float(player_car.facing) * lead_dist
+	var spawn_wx: float = _find_solid_road_ahead(base_wx, player_car.facing, tier)
+	if spawn_wx < 0.0:
+		return
+
+	var spike: RoadSpike = ROAD_SPIKE_SCENE.instantiate()
+	hazards_root.add_child(spike)
+	spike.setup(spawn_wx, tier, _tier_y_px[tier], camera.position.x)
 
 
 func _step_entities(delta: float, half_view_w: float, floor_y: float) -> void:
 	var cam_x: float = camera.position.x
+	var p_wx: float = player_car.world_x
+	var p_y: float = player_car.position.y
+	var p_air: bool = player_car.is_airborne()
+
 	for child in projectiles_root.get_children():
 		if child is OilCan:
 			child.step_projectile(delta, cam_x, _camera_wrapped_this_tick, half_view_w, floor_y)
@@ -417,10 +650,20 @@ func _step_entities(delta: float, half_view_w: float, floor_y: float) -> void:
 	for child in pickups_root.get_children():
 		if child is OilPickup:
 			child.step_pickup(delta, cam_x, _camera_wrapped_this_tick, half_view_w)
+		elif child is BalloonPickup:
+			child.step_balloon(delta, cam_x, _camera_wrapped_this_tick, half_view_w)
+
+	for child in hazards_root.get_children():
+		if child is CatHazard:
+			child.step_cat(delta, cam_x, _camera_wrapped_this_tick, half_view_w)
+		elif child is RoadSpike:
+			child.step_spike(delta, cam_x, _camera_wrapped_this_tick, half_view_w, p_wx, p_y, p_air)
 
 	for child in effects_root.get_children():
 		if child is ScorePopup:
 			child.step_popup(delta, cam_x, _camera_wrapped_this_tick)
+		elif child is CrashExplosion:
+			child.step_explosion(delta, cam_x, _camera_wrapped_this_tick)
 
 
 func _resolve_collisions() -> void:
@@ -428,13 +671,31 @@ func _resolve_collisions() -> void:
 	var p_y: float = player_car.position.y
 	var p_center_y: float = p_y - 8.0
 
-	# 1. Player vs Oil Pickups
+	# 1. Player vs Oil & Balloon Pickups
 	for child in pickups_root.get_children():
 		if child is OilPickup and child.overlaps_player(p_wx, p_y):
 			child.collect()
 			GameState.add_oil(1)
 			GameState.add_score(OIL_PICKUP_SCORE)
 			AudioManager.play_sfx("sfx/oil_pickup")
+		elif child is BalloonPickup and child.overlaps_player(p_wx, p_y):
+			child.collect()
+			AudioManager.play_sfx("sfx/balloon")
+			var count: int = GameState.add_balloon()
+			if count >= GameState.BALLOONS_FOR_WARP:
+				_trigger_stage_warp()
+				return
+			GameState.add_score(BALLOON_PICKUP_SCORE)
+			_spawn_score_popup(child.world_x, child.road_y - 20.0, 0)
+
+	# 2. Player vs Hazards (Cats & Full Road Spikes)
+	for child in hazards_root.get_children():
+		if child is CatHazard and child.overlaps_player(p_wx, p_y):
+			_trigger_cat_hit(child)
+			return
+		elif child is RoadSpike and child.overlaps_player(p_wx, p_y):
+			_trigger_player_crash()
+			return
 
 	# Gather active police cars once
 	var cops: Array[PoliceCar] = []
@@ -442,7 +703,7 @@ func _resolve_collisions() -> void:
 		if child is PoliceCar:
 			cops.append(child)
 
-	# 2. Thrown Oil Cans vs Driving Police Cars
+	# 3. Thrown Oil Cans vs Driving Police Cars
 	for proj in projectiles_root.get_children():
 		if not (proj is OilCan) or not proj.is_active():
 			continue
@@ -457,7 +718,7 @@ func _resolve_collisions() -> void:
 				AudioManager.play_sfx("sfx/police_stun")
 				break
 
-	# 3. Flying Knocked Police Cars vs Stunned Police Cars (Chain Knock = 5000 pts!)
+	# 4. Flying Knocked Police Cars vs Stunned Police Cars (Chain Knock = 5000 pts!)
 	for flyer in cops:
 		if flyer.state != PoliceCar.PoliceState.KNOCKED_OFF:
 			continue
@@ -470,16 +731,14 @@ func _resolve_collisions() -> void:
 				AudioManager.play_sfx("sfx/police_ram")
 				_spawn_score_popup(target.world_x, target.road_y - 20.0, 4)
 
-	# 4. Player Car vs Police Cars
+	# 5. Player Car vs Police Cars
 	for cop in cops:
-		if not cop.overlaps_point(p_wx, p_center_y, 16.0, 11.0):
+		if not cop.overlaps_point(p_wx, p_center_y, 15.0, 10.0):
 			continue
 		if cop.state == PoliceCar.PoliceState.STUNNED:
-			var knock_dir: int = player_car.facing
-			cop.knock_off(knock_dir)
+			cop.knock_off(player_car.facing)
 			AudioManager.play_sfx("sfx/police_ram")
 
-			# Frankfurt secret check (stage 3 with 29..31 oil = 9900 pts!)
 			var is_frankfurt_secret: bool = (
 				stage_data.stage_index == 3
 				and GameState.oil_count >= 29
@@ -489,14 +748,13 @@ func _resolve_collisions() -> void:
 				GameState.add_score(FRANKFURT_SECRET_SCORE)
 				_spawn_score_popup(cop.world_x, cop.road_y - 20.0, 5)
 			else:
-				var r_idx: int = _ram_rng.randi_range(0, RAM_SCORES.size() - 1)
+				var r_idx: int = _rng.randi_range(0, RAM_SCORES.size() - 1)
 				GameState.add_score(RAM_SCORES[r_idx])
 				_spawn_score_popup(cop.world_x, cop.road_y - 20.0, r_idx)
 
-		elif cop.state == PoliceCar.PoliceState.DRIVING and not player_car.is_invulnerable():
-			# Stage 3B will replace this temporary hit-blink with full crash explosion + respawn
-			player_car.trigger_temp_hit(1.6)
-			AudioManager.play_sfx("sfx/crash_noise")
+		elif cop.state == PoliceCar.PoliceState.DRIVING:
+			_trigger_player_crash()
+			return
 
 
 func _spawn_score_popup(wx: float, start_y: float, frame_idx: int) -> void:
@@ -531,3 +789,7 @@ func _on_lives_changed(new_lives: int) -> void:
 
 func _on_oil_changed(new_oil: int) -> void:
 	hud.set_oil_count(new_oil)
+
+
+func _on_balloons_changed(new_balloons: int) -> void:
+	hud.set_balloons(new_balloons)

@@ -78,10 +78,17 @@ func _start_stage(index: int) -> void:
 		func(node: Node) -> void: (node as HighwayStage).stage_data = target_data
 	)
 	stage.stage_completed.connect(_on_stage_advance)
+	stage.stage_warped.connect(_on_stage_warp)
 	stage.next_stage_requested.connect(_on_stage_advance)
 	stage.exit_to_title_requested.connect(_show_title)
+	stage.game_over_requested.connect(_show_title)
 
 
 func _on_stage_advance(_completed: StageData = null) -> void:
 	_current_stage_idx = (_current_stage_idx + 1) % STAGE_RESOURCES.size()
+	call_deferred("_start_stage", _current_stage_idx)
+
+
+func _on_stage_warp(stages_to_skip: int) -> void:
+	_current_stage_idx = (_current_stage_idx + maxi(1, stages_to_skip)) % STAGE_RESOURCES.size()
 	call_deferred("_start_stage", _current_stage_idx)

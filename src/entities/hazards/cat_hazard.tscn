@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/entities/hazards/cat_hazard.gd" id="1_cat"]
+
+[node name="CatHazard" type="Node2D"]
+z_index = 17
+script = ExtResource("1_cat")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -8)

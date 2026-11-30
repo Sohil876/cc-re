@@ -9,6 +9,7 @@ signal title_requested
 @onready var stage_label: Label = $SafeMargin/Row/StageLabel
 @onready var paint_label: Label = $SafeMargin/Row/PaintLabel
 @onready var oil_label: Label = $SafeMargin/Row/OilLabel
+@onready var balloon_label: Label = $SafeMargin/Row/BalloonLabel
 @onready var life_icon: TextureRect = $SafeMargin/Row/LivesBox/LifeIcon
 @onready var lives_label: Label = $SafeMargin/Row/LivesBox/LivesLabel
 @onready var next_btn: Button = $SafeMargin/Row/NextStageButton
@@ -44,6 +45,10 @@ func set_paint_progress(painted: int, total: int) -> void:
 
 func set_oil_count(oil: int) -> void:
 	oil_label.text = "OIL %02d" % maxi(0, oil)
+
+
+func set_balloons(balloons: int) -> void:
+	balloon_label.text = "BLN %d/%d" % [maxi(0, balloons), GameState.BALLOONS_FOR_WARP]
 
 
 func set_lives(lives: int) -> void:

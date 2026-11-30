@@ -42,7 +42,6 @@ var _state_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _drop_ignore_tier: int = -1
-var _invuln_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -89,7 +88,6 @@ func setup_for_stage(
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
 	_drop_ignore_tier = -1
-	_invuln_timer = 0.0
 	sprite.visible = true
 
 	position = Vector2(world_x, _tier_y[current_tier])
@@ -109,19 +107,15 @@ func set_parked_visual() -> void:
 		sprite.frame = 0
 
 
-func trigger_temp_hit(duration: float = 1.6) -> void:
-	_invuln_timer = duration
+func set_crashed_hidden(hidden: bool) -> void:
+	sprite.visible = not hidden
 
 
-func is_invulnerable() -> bool:
-	return _invuln_timer > 0.0
+func is_airborne() -> bool:
+	return state != MoveState.GROUNDED
 
 
 func step_physics(delta: float, inp: InputState) -> void:
-	if _invuln_timer > 0.0:
-		_invuln_timer = maxf(0.0, _invuln_timer - delta)
-		sprite.visible = true if _invuln_timer <= 0.0 else (int(_invuln_timer * 20.0) % 2 == 0)
-
 	# 1. Horizontal steering, 180-degree turnaround, and boost
 	if inp.turn_request != 0 and inp.turn_request != facing:
 		facing = inp.turn_request
