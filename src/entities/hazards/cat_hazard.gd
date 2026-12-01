@@ -8,7 +8,7 @@ enum CatState {
 
 const WORLD_WIDTH: float = 1024.0
 const MAX_LIFETIME: float = 18.0
-const CAT_FLOAT_SPEED: float = 60.0  # Widescreen-adjusted 45-degree upward float matching NES 1.4-3.8s exit timing
+const CAT_FLOAT_SPEED: float = 60.0
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -58,7 +58,7 @@ func step_cat(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float)
 	_age += delta
 	if state == CatState.IDLE:
 		var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-		if _age >= MAX_LIFETIME or absf(rel_x) > half_view_w + 150.0:
+		if _age >= MAX_LIFETIME or absf(rel_x) > half_view_w + 56.0:
 			queue_free()
 			return false
 		position = Vector2(cam_x + rel_x, road_y)
@@ -84,7 +84,7 @@ func overlaps_player(player_wx: float, player_y: float) -> bool:
 		return false
 	var dx: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
 	var dy: float = absf((road_y - 8.0) - (player_y - 8.0))
-	return dx <= 13.0 and dy <= 11.0
+	return dx <= 12.0 and dy <= 8.5
 
 
 static func _wrap_near(wx: float, cam_x: float) -> float:

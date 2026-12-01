@@ -9,7 +9,7 @@ enum SpikeState {
 }
 
 const WORLD_WIDTH: float = 1024.0
-const RISING_DURATION: float = 0.533  # Exact NES $20 frames at 60 Hz
+const RISING_DURATION: float = 0.533
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -61,14 +61,12 @@ func step_spike(
 		sprite.texture = _tex_full
 		sprite.position = Vector2(0.0, -8.0)
 
-	# Matches NES loc_98E4: jumping cleanly over a spike resets linger timer ($29 = 0)
 	if not _jumped_tracked and player_airborne:
 		var dx_p: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
 		if dx_p <= 10.0 and player_y < road_y - 10.0 and player_y >= road_y - 46.0:
 			_jumped_tracked = true
 			jumped_over.emit(self)
 
-	# Matches NES loc_98DD: spikes never retract; they despawn once scrolled off-screen
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
 	if absf(rel_x) > half_view_w + 48.0:
 		queue_free()
@@ -84,7 +82,7 @@ func overlaps_player(player_wx: float, player_y: float) -> bool:
 	if state != SpikeState.FULL:
 		return false
 	var dx: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
-	return dx <= 10.0 and player_y >= road_y - 12.0 and player_y <= road_y + 4.0
+	return dx <= 9.0 and player_y >= road_y - 9.0 and player_y <= road_y + 4.0
 
 
 static func _wrap_near(wx: float, cam_x: float) -> float:

@@ -1,7 +1,8 @@
 class_name PlayerCar
 extends Node2D
 
-signal oil_fired(world_x: float, fire_y: float, facing: int, is_airborne: bool)
+# air_mode: 0 = horizontal (grounded/apex), 1 = diagonal down-forward (jump rise/fall), 2 = straight drop (ledge fall)
+signal oil_fired(world_x: float, fire_y: float, facing: int, air_mode: int, player_vx: float)
 signal wrapped_seam(delta_x: float)
 
 enum MoveState {
@@ -15,8 +16,8 @@ enum MoveState {
 const WORLD_WIDTH: float = 1024.0
 const CAR_HEIGHT: float = 16.0
 const ROAD_THICKNESS: float = 8.0
-const HOLD_EXTEND_MIN_TIME: float = 0.085
-const WHEELIE_DURATION: float = 0.42
+const HOLD_EXTEND_MIN_TIME: float = 0.065
+const WHEELIE_DURATION: float = 0.38
 
 @export var player_id: int = 0
 @export var physics: PhysicsConfig = preload("res://src/data/configs/default_physics.tres")
@@ -25,7 +26,7 @@ const WHEELIE_DURATION: float = 0.42
 
 var world_x: float = 128.0
 var facing: int = 1
-var vel_x: float = 92.0
+var vel_x: float = 120.0
 var current_tier: int = 0
 var state: MoveState = MoveState.GROUNDED
 
@@ -36,12 +37,11 @@ var _paint_cb: Callable = Callable()
 var _is_turning: bool = false
 var _wheelie_timer: float = 0.0
 var _jump_start_y: float = 72.0
-var _jump_target_h: float = 24.0
+var _jump_target_h: float = 22.0
+var _jump_is_tier: bool = false
+var _jumped_airborne: bool = false
 var _jump_hold_timer: float = 0.0
 var _state_timer: float = 0.0
-var _coyote_timer: float = 0.0
-var _jump_buffer_timer: float = 0.0
-var _drop_ignore_tier: int = -1
 
 
 func _ready() -> void:
@@ -85,9 +85,7 @@ func setup_for_stage(
 	state = MoveState.GROUNDED
 	_is_turning = false
 	_wheelie_timer = 0.0
-	_coyote_timer = 0.0
-	_jump_buffer_timer = 0.0
-	_drop_ignore_tier = -1
+	_jumped_airborne = false
 	sprite.visible = true
 
 	position = Vector2(world_x, _tier_y[current_tier])
@@ -113,6 +111,16 @@ func set_crashed_hidden(is_hidden: bool) -> void:
 
 func is_airborne() -> bool:
 	return state != MoveState.GROUNDED
+
+
+func get_current_frame_snapshot() -> Dictionary:
+	var frame_tex: Texture2D = null
+	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(sprite.animation):
+		frame_tex = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	return {
+		"texture": frame_tex,
+		"flip_h": sprite.flip_h,
+	}
 
 
 func step_physics(delta: float, inp: InputState) -> void:
@@ -146,19 +154,22 @@ func step_physics(delta: float, inp: InputState) -> void:
 		wrap_delta = WORLD_WIDTH
 	world_x = raw_x
 
-	# 2. Jump input buffer
-	if inp.jump_just_pressed:
-		_jump_buffer_timer = physics.jump_buffer_time
-	elif _jump_buffer_timer > 0.0:
-		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
-
-	# 3. Oil fire (works on ground and mid-air)
+	# 2. Oil fire matching exact 3-mode trajectory:
+	#    - Grounded or flat APEX -> horizontal (0)
+	#    - Jump RISING / BONKED / jump FALLING -> 45-degree down-forward (1)
+	#    - Walked off ledge without jumping -> straight down under car (2)
 	if inp.fire_just_pressed:
-		oil_fired.emit(
-			world_x + float(facing) * 8.0, position.y - 10.0, facing, state != MoveState.GROUNDED
-		)
+		var air_mode: int = 0
+		if state == MoveState.GROUNDED or state == MoveState.APEX:
+			air_mode = 0
+		elif state == MoveState.FALLING and not _jumped_airborne:
+			air_mode = 2
+		else:
+			air_mode = 1
+		var spawn_x: float = world_x if air_mode == 2 else (world_x + float(facing) * 8.0)
+		oil_fired.emit(spawn_x, position.y - 8.0, facing, air_mode, vel_x)
 
-	# 4. Vertical state machine
+	# 3. Vertical state machine
 	var prev_y: float = position.y
 	var next_y: float = prev_y
 
@@ -166,30 +177,29 @@ func step_physics(delta: float, inp: InputState) -> void:
 		MoveState.GROUNDED:
 			var over_road: bool = _has_road_under_car(world_x, current_tier)
 			if over_road:
-				_coyote_timer = physics.coyote_time
 				_paint_under_car()
+				if inp.jump_just_pressed:
+					_start_jump(inp.force_tier_jump)
+					next_y = maxf(
+						position.y - physics.jump_rise_speed * delta, _jump_start_y - _jump_target_h
+					)
 			else:
-				_coyote_timer -= delta
-
-			if _jump_buffer_timer > 0.0 and (over_road or _coyote_timer > 0.0):
-				_start_jump()
-				next_y = position.y - physics.jump_rise_speed * delta
-			elif inp.fast_fall_held and current_tier < _tier_y.size() - 1:
 				_wheelie_timer = 0.0
-				_drop_ignore_tier = current_tier
-				state = MoveState.FALLING
-				next_y = prev_y + 2.0
-			elif not over_road and _coyote_timer <= 0.0:
-				_wheelie_timer = 0.0
-				_drop_ignore_tier = -1
+				_jumped_airborne = false
 				state = MoveState.FALLING
 
 		MoveState.RISING:
 			_jump_hold_timer += delta
-			if inp.jump_held and _jump_hold_timer >= HOLD_EXTEND_MIN_TIME and current_tier > 0:
+			if (
+				not _jump_is_tier
+				and current_tier > 0
+				and inp.jump_held
+				and _jump_hold_timer >= HOLD_EXTEND_MIN_TIME
+			):
+				_jump_is_tier = true
 				_jump_target_h = physics.tier_jump_height
 
-			next_y = prev_y - physics.jump_rise_speed * delta
+			next_y = maxf(prev_y - physics.jump_rise_speed * delta, _jump_start_y - _jump_target_h)
 
 			var bonked_y: float = _check_overhead_bonk(prev_y, next_y)
 			if bonked_y >= 0.0:
@@ -197,21 +207,24 @@ func step_physics(delta: float, inp: InputState) -> void:
 				state = MoveState.BONKED
 				_state_timer = physics.bonk_stun_time
 				AudioManager.play_sfx("sfx/bonk")
-			elif _jump_start_y - next_y >= _jump_target_h:
+			elif _jump_start_y - next_y >= _jump_target_h - 0.01:
 				next_y = _jump_start_y - _jump_target_h
 				state = MoveState.APEX
-				_state_timer = physics.apex_hang_time
+				_state_timer = (
+					physics.tier_jump_hang_time if _jump_is_tier else physics.short_hop_hang_time
+				)
 
 		MoveState.APEX:
-			_state_timer -= delta
+			if inp.fast_fall_held:
+				_state_timer = 0.0
+			else:
+				_state_timer -= delta
 			if _state_timer <= 0.0:
-				_drop_ignore_tier = -1
 				state = MoveState.FALLING
 
 		MoveState.BONKED:
 			_state_timer -= delta
 			if _state_timer <= 0.0:
-				_drop_ignore_tier = -1
 				state = MoveState.FALLING
 
 		MoveState.FALLING:
@@ -224,11 +237,8 @@ func step_physics(delta: float, inp: InputState) -> void:
 				current_tier = landed_tier
 				next_y = _tier_y[current_tier]
 				state = MoveState.GROUNDED
-				_drop_ignore_tier = -1
-				_coyote_timer = physics.coyote_time
+				_jumped_airborne = false
 				_paint_under_car()
-				if _jump_buffer_timer > 0.0:
-					_start_jump()
 
 	position = Vector2(world_x, next_y)
 	if wrap_delta != 0.0:
@@ -238,14 +248,13 @@ func step_physics(delta: float, inp: InputState) -> void:
 	_update_animation()
 
 
-func _start_jump() -> void:
-	_jump_buffer_timer = 0.0
-	_coyote_timer = 0.0
+func _start_jump(explicit_tier: bool) -> void:
 	_wheelie_timer = 0.0
-	_drop_ignore_tier = -1
 	_jump_start_y = position.y
-	_jump_target_h = physics.short_hop_height
 	_jump_hold_timer = 0.0
+	_jumped_airborne = true
+	_jump_is_tier = (current_tier > 0 and explicit_tier)
+	_jump_target_h = physics.tier_jump_height if _jump_is_tier else physics.short_hop_height
 	state = MoveState.RISING
 	AudioManager.play_sfx("sfx/jump")
 
@@ -256,7 +265,9 @@ func _has_road_under_car(wx: float, tier: int) -> bool:
 	if not _stage_query.is_valid():
 		return true
 	return (
-		bool(_stage_query.call(wx, tier)) or bool(_stage_query.call(wx + float(facing) * 5.0, tier))
+		bool(_stage_query.call(wx, tier))
+		or bool(_stage_query.call(wx + 6.0, tier))
+		or bool(_stage_query.call(wx - 6.0, tier))
 	)
 
 
@@ -267,7 +278,7 @@ func _check_overhead_bonk(prev_y: float, next_y: float) -> float:
 	var next_roof: float = next_y - CAR_HEIGHT
 	for t in range(_tier_y.size() - 1):
 		var road_bottom: float = _tier_y[t] + ROAD_THICKNESS
-		if prev_roof >= road_bottom - 2.0 and next_roof <= road_bottom:
+		if prev_roof >= road_bottom - 0.5 and next_roof < road_bottom - 0.5:
 			if bool(_stage_query.call(world_x, t)):
 				return road_bottom + CAR_HEIGHT
 	return -1.0
@@ -275,10 +286,8 @@ func _check_overhead_bonk(prev_y: float, next_y: float) -> float:
 
 func _check_tier_landing(prev_y: float, next_y: float) -> int:
 	for t in range(_tier_y.size()):
-		if t == _drop_ignore_tier:
-			continue
 		var ty: float = _tier_y[t]
-		if prev_y <= ty + 2.0 and next_y >= ty:
+		if prev_y <= ty + 3.0 and next_y >= ty:
 			if _has_road_under_car(world_x, t):
 				return t
 	var bottom_idx: int = _tier_y.size() - 1
@@ -289,7 +298,7 @@ func _check_tier_landing(prev_y: float, next_y: float) -> int:
 
 func _paint_under_car() -> void:
 	if _paint_cb.is_valid():
-		_paint_cb.call(world_x, current_tier, physics.paint_edge_forgiveness_px)
+		_paint_cb.call(world_x, current_tier)
 
 
 func _update_animation() -> void:

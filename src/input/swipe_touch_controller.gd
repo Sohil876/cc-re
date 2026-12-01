@@ -16,7 +16,6 @@ var _pending_turn: int = 0
 var _pending_jump: bool = false
 var _pending_fire: bool = false
 
-# Keyboard edge-detection state (for Bluetooth keyboard / desktop testing)
 var _prev_kb_jump: bool = false
 var _prev_kb_fire: bool = false
 var _prev_kb_left: bool = false
@@ -88,7 +87,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			var info: Dictionary = _touches[te.index]
 			_touches.erase(te.index)
-			# Option B (Anywhere-Tap): quick release that never committed to a swipe
 			if int(info["role"]) == TouchRole.UNDECIDED:
 				var elapsed_sec: float = (
 					float(Time.get_ticks_msec() - int(info["start_time_ms"])) / 1000.0
@@ -139,7 +137,6 @@ func _process_drag(finger_idx: int, pos: Vector2) -> void:
 				_pending_turn = 1
 		return
 
-	# Allow fluid re-steering or flicking up into a jump without lifting thumb
 	var retrigger: float = _dp_to_vp(config.retrigger_deadzone_dp)
 	if role == TouchRole.SWIPE_LEFT or role == TouchRole.SWIPE_RIGHT:
 		if delta.y < -retrigger and abs_y >= abs_x * ratio:
@@ -158,14 +155,12 @@ func _process_drag(finger_idx: int, pos: Vector2) -> void:
 			(role == TouchRole.SWIPE_LEFT and delta.x < 0.0)
 			or (role == TouchRole.SWIPE_RIGHT and delta.x > 0.0)
 		):
-			# Track furthest point in boost direction so reversing feels immediate
 			info["anchor_pos"] = pos
 	elif role == TouchRole.SWIPE_UP:
 		if delta.y > retrigger and abs_y >= abs_x * ratio:
 			info["role"] = TouchRole.SWIPE_DOWN
 			info["anchor_pos"] = pos
 		elif abs_x > retrigger and abs_x >= abs_y * ratio:
-			# Mid-air turnaround via horizontal flick while holding jump
 			_pending_turn = -1 if delta.x < 0.0 else 1
 			info["anchor_pos"] = pos
 
@@ -194,14 +189,12 @@ func consume_state() -> InputState:
 			TouchRole.SWIPE_DOWN:
 				st.fast_fall_held = true
 
-	# Seamless keyboard fallback (Bluetooth keyboard / desktop preview)
+	# Keyboard fallback (Up/W = full tier jump, Space = smart/short hop)
 	var kb_left: bool = Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var kb_right: bool = Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
-	var kb_up: bool = (
-		Input.is_key_pressed(KEY_UP)
-		or Input.is_key_pressed(KEY_W)
-		or Input.is_key_pressed(KEY_SPACE)
-	)
+	var kb_up: bool = Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
+	var kb_space: bool = Input.is_key_pressed(KEY_SPACE)
+	var kb_jump: bool = kb_up or kb_space
 	var kb_down: bool = Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
 	var kb_fire: bool = (
 		Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_X) or Input.is_key_pressed(KEY_CTRL)
@@ -216,8 +209,10 @@ func consume_state() -> InputState:
 	elif kb_right and not kb_left:
 		st.boost_dir = 1
 
-	if kb_up:
+	if kb_jump:
 		st.jump_held = true
+		if kb_up:
+			st.force_tier_jump = true
 		if not _prev_kb_jump:
 			st.jump_just_pressed = true
 	if kb_down:
@@ -227,7 +222,7 @@ func consume_state() -> InputState:
 
 	_prev_kb_left = kb_left
 	_prev_kb_right = kb_right
-	_prev_kb_jump = kb_up
+	_prev_kb_jump = kb_jump
 	_prev_kb_fire = kb_fire
 
 	return st
