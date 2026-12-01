@@ -14,12 +14,14 @@ const MAX_OIL: int = 99
 const BALLOONS_FOR_WARP: int = 3
 const EXTRA_LIFE_1_SCORE: int = 30000
 const EXTRA_LIFE_2_SCORE: int = 100000
+const MILEAGE_SECONDS_PER_TIER: float = 17.067  # Matches sub_95B2 (256 * 4 / 60s)
 
 var score: int = 0
 var high_score: int = DEFAULT_HIGH_SCORE
 var lives: int = STARTING_LIVES
 var oil_count: int = STARTING_OIL
 var balloons: int = 0
+var mileage: float = 0.0
 
 var _extra_life_1_awarded: bool = false
 var _extra_life_2_awarded: bool = false
@@ -51,12 +53,21 @@ func start_new_game() -> void:
 	lives = STARTING_LIVES
 	oil_count = STARTING_OIL
 	balloons = 0
+	mileage = 0.0
 	_extra_life_1_awarded = false
 	_extra_life_2_awarded = false
 	score_changed.emit(score, high_score)
 	lives_changed.emit(lives)
 	oil_changed.emit(oil_count)
 	balloons_changed.emit(balloons)
+
+
+func add_drive_mileage(delta_sec: float) -> void:
+	mileage += delta_sec / MILEAGE_SECONDS_PER_TIER
+
+
+func get_mileage_tier() -> int:
+	return int(floorf(mileage))
 
 
 func add_score(points: int) -> void:

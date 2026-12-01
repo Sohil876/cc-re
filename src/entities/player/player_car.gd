@@ -16,8 +16,13 @@ enum MoveState {
 const WORLD_WIDTH: float = 1024.0
 const CAR_HEIGHT: float = 16.0
 const ROAD_THICKNESS: float = 8.0
-const HOLD_EXTEND_MIN_TIME: float = 0.065
-const WHEELIE_DURATION: float = 0.38
+const HOLD_EXTEND_MIN_TIME: float = 0.165
+
+# Exact original post-turn recovery & wheelie schedule (sub_9137: 40 frames = 0.667s)
+const WHEELIE_START_TIME: float = 0.267  # 16 frames settle drive
+const WHEELIE_MID_START: float = 0.400  # 24 frames high wheelie start
+const WHEELIE_MID_END: float = 0.533  # 32 frames high wheelie end
+const POST_TURN_LOCK_TIME: float = 0.667  # 40 frames jump unlocks
 
 @export var player_id: int = 0
 @export var physics: PhysicsConfig = preload("res://src/data/configs/default_physics.tres")
@@ -35,7 +40,7 @@ var _stage_query: Callable = Callable()
 var _paint_cb: Callable = Callable()
 
 var _is_turning: bool = false
-var _wheelie_timer: float = 0.0
+var _post_turn_timer: float = POST_TURN_LOCK_TIME
 var _jump_start_y: float = 72.0
 var _jump_target_h: float = 22.0
 var _jump_is_tier: bool = false
@@ -84,7 +89,7 @@ func setup_for_stage(
 	vel_x = physics.cruise_speed
 	state = MoveState.GROUNDED
 	_is_turning = false
-	_wheelie_timer = 0.0
+	_post_turn_timer = POST_TURN_LOCK_TIME
 	_jumped_airborne = false
 	sprite.visible = true
 
@@ -113,6 +118,14 @@ func is_airborne() -> bool:
 	return state != MoveState.GROUNDED
 
 
+func is_driving_full_speed() -> bool:
+	return (
+		state == MoveState.GROUNDED
+		and not _is_turning
+		and absf(vel_x) >= physics.cruise_speed - 2.0
+	)
+
+
 func get_current_frame_snapshot() -> Dictionary:
 	var frame_tex: Texture2D = null
 	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(sprite.animation):
@@ -124,11 +137,12 @@ func get_current_frame_snapshot() -> Dictionary:
 
 
 func step_physics(delta: float, inp: InputState) -> void:
-	# 1. Horizontal steering, 180-degree turnaround, and boost
-	if inp.turn_request != 0 and inp.turn_request != facing:
+	# 1. Horizontal steering (locked during jump rise/apex/bonk), 180-degree turnaround, and boost
+	var can_turn: bool = state == MoveState.GROUNDED or state == MoveState.FALLING
+	if can_turn and inp.turn_request != 0 and inp.turn_request != facing:
 		facing = inp.turn_request
 		_is_turning = true
-		_wheelie_timer = 0.0
+		_post_turn_timer = 0.0
 
 	var target_speed: float = (
 		physics.boost_speed if inp.boost_dir == facing else physics.cruise_speed
@@ -136,13 +150,10 @@ func step_physics(delta: float, inp: InputState) -> void:
 	var target_vx: float = float(facing) * target_speed
 	vel_x = move_toward(vel_x, target_vx, physics.turn_accel * delta)
 
-	if _is_turning and vel_x * float(facing) >= physics.cruise_speed - 1.0:
-		_is_turning = false
-		if state == MoveState.GROUNDED:
-			_wheelie_timer = WHEELIE_DURATION
-
-	if _wheelie_timer > 0.0:
-		_wheelie_timer = maxf(0.0, _wheelie_timer - delta)
+	if _is_turning:
+		_post_turn_timer = 0.0
+		if vel_x * float(facing) >= physics.cruise_speed - 1.0:
+			_is_turning = false
 
 	var raw_x: float = world_x + vel_x * delta
 	var wrap_delta: float = 0.0
@@ -154,10 +165,7 @@ func step_physics(delta: float, inp: InputState) -> void:
 		wrap_delta = WORLD_WIDTH
 	world_x = raw_x
 
-	# 2. Oil fire matching exact 3-mode trajectory:
-	#    - Grounded or flat APEX -> horizontal (0)
-	#    - Jump RISING / BONKED / jump FALLING -> 45-degree down-forward (1)
-	#    - Walked off ledge without jumping -> straight down under car (2)
+	# 2. Oil fire (grounded/apex horizontal, jump diagonal, ledge-fall straight drop)
 	if inp.fire_just_pressed:
 		var air_mode: int = 0
 		if state == MoveState.GROUNDED or state == MoveState.APEX:
@@ -178,13 +186,16 @@ func step_physics(delta: float, inp: InputState) -> void:
 			var over_road: bool = _has_road_under_car(world_x, current_tier)
 			if over_road:
 				_paint_under_car()
-				if inp.jump_just_pressed:
-					_start_jump(inp.force_tier_jump)
-					next_y = maxf(
-						position.y - physics.jump_rise_speed * delta, _jump_start_y - _jump_target_h
-					)
+				if not _is_turning:
+					if _post_turn_timer < POST_TURN_LOCK_TIME:
+						_post_turn_timer = minf(POST_TURN_LOCK_TIME, _post_turn_timer + delta)
+					elif inp.jump_just_pressed:
+						_start_jump(inp.force_tier_jump)
+						next_y = maxf(
+							position.y - physics.jump_rise_speed * delta,
+							_jump_start_y - _jump_target_h
+						)
 			else:
-				_wheelie_timer = 0.0
 				_jumped_airborne = false
 				state = MoveState.FALLING
 
@@ -249,7 +260,6 @@ func step_physics(delta: float, inp: InputState) -> void:
 
 
 func _start_jump(explicit_tier: bool) -> void:
-	_wheelie_timer = 0.0
 	_jump_start_y = position.y
 	_jump_hold_timer = 0.0
 	_jumped_airborne = true
@@ -277,10 +287,13 @@ func _check_overhead_bonk(prev_y: float, next_y: float) -> float:
 	var prev_roof: float = prev_y - CAR_HEIGHT
 	var next_roof: float = next_y - CAR_HEIGHT
 	for t in range(_tier_y.size() - 1):
-		var road_bottom: float = _tier_y[t] + ROAD_THICKNESS
-		if prev_roof >= road_bottom - 0.5 and next_roof < road_bottom - 0.5:
-			if bool(_stage_query.call(world_x, t)):
-				return road_bottom + CAR_HEIGHT
+		var ty: float = _tier_y[t]
+		var road_bottom: float = ty + ROAD_THICKNESS
+		if next_roof < road_bottom and next_y > ty + 1.0:
+			if _has_road_under_car(world_x, t):
+				if prev_roof >= road_bottom - 0.5:
+					return road_bottom + CAR_HEIGHT
+				return prev_y
 	return -1.0
 
 
@@ -318,14 +331,17 @@ func _update_animation() -> void:
 
 	if (
 		state == MoveState.GROUNDED
-		and _wheelie_timer > 0.0
+		and _post_turn_timer >= WHEELIE_START_TIME
+		and _post_turn_timer < POST_TURN_LOCK_TIME
 		and sprite.sprite_frames.has_animation("wheelie")
 	):
 		sprite.animation = "wheelie"
 		sprite.pause()
-		var elapsed: float = WHEELIE_DURATION - _wheelie_timer
-		var ratio: float = clampf(elapsed / WHEELIE_DURATION, 0.0, 1.0)
-		sprite.frame = 1 if (ratio >= 0.33 and ratio < 0.67) else 0
+		sprite.frame = (
+			1
+			if (_post_turn_timer >= WHEELIE_MID_START and _post_turn_timer < WHEELIE_MID_END)
+			else 0
+		)
 		return
 
 	match state:

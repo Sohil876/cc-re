@@ -1,0 +1,104 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/intermission/stage_clear_screen.gd" id="1_clr"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
+
+[node name="StageClearScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_clr")
+
+[node name="BlackBg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TopHudRow" type="HBoxContainer" parent="SafeMargin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ScoreText" type="Control" parent="SafeMargin/Layout/TopHudRow"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "1UP  000000"
+shadow_enabled = false
+
+[node name="Spacer" type="Control" parent="SafeMargin/Layout/TopHudRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StageText" type="Control" parent="SafeMargin/Layout/TopHudRow"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "NEW YORK"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+
+[node name="BodyCenter" type="CenterContainer" parent="SafeMargin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Columns" type="HBoxContainer" parent="SafeMargin/Layout/BodyCenter"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="CardArt" type="TextureRect" parent="SafeMargin/Layout/BodyCenter/Columns"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BonusBox" type="VBoxContainer" parent="SafeMargin/Layout/BodyCenter/Columns"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 10
+
+[node name="ClearHeader" type="Control" parent="SafeMargin/Layout/BodyCenter/Columns/BonusBox"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "STAGE CLEAR!"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+
+[node name="OilTallyText" type="Control" parent="SafeMargin/Layout/BodyCenter/Columns/BonusBox"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "OIL  05 x 100 = 0000"
+shadow_enabled = false
+
+[node name="BalloonRow" type="HBoxContainer" parent="SafeMargin/Layout/BodyCenter/Columns/BonusBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Balloon1" type="TextureRect" parent="SafeMargin/Layout/BodyCenter/Columns/BonusBox/BalloonRow"]
+visible = false
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+stretch_mode = 2
+
+[node name="Balloon2" type="TextureRect" parent="SafeMargin/Layout/BodyCenter/Columns/BonusBox/BalloonRow"]
+visible = false
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+stretch_mode = 2

@@ -13,6 +13,7 @@ var _current_bgm_key: String = ""
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_bus(BUS_BGM)
 	_ensure_bus(BUS_SFX)
 	apply_volumes()
@@ -53,22 +54,30 @@ func _set_bus_linear(bus_name: String, linear: float) -> void:
 
 func play_bgm(key: String, restart_if_same: bool = false) -> void:
 	if key == _current_bgm_key and _bgm_player.playing and not restart_if_same:
+		_bgm_player.stream_paused = false
 		return
 	var stream := AssetManager.get_audio_stream(key)
 	if stream == null:
 		return
 	_current_bgm_key = key
 	_bgm_player.stream = stream
+	_bgm_player.stream_paused = false
 	_bgm_player.play()
 
 
+func set_bgm_paused(paused: bool) -> void:
+	if _bgm_player != null:
+		_bgm_player.stream_paused = paused
+
+
 func stop_bgm() -> void:
+	_bgm_player.stream_paused = false
 	_bgm_player.stop()
 	_current_bgm_key = ""
 
 
 func is_bgm_playing() -> bool:
-	return _bgm_player.playing
+	return _bgm_player.playing and not _bgm_player.stream_paused
 
 
 func play_sfx(key: String) -> void:

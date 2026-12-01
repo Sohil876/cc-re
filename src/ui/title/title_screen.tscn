@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/title/title_screen.gd" id="1_title"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -39,10 +40,21 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+stretch_mode = 2
+
+[node name="TwoPlayerDisabled" type="TextureRect" parent="ArtCenter/NesFrame"]
+layout_mode = 0
+offset_left = 88.0
+offset_top = 160.0
+offset_right = 160.0
+offset_bottom = 168.0
+mouse_filter = 2
 stretch_mode = 2
 
 [node name="DriverOverlay" type="TextureRect" parent="ArtCenter/NesFrame"]
 layout_mode = 0
+mouse_filter = 2
 stretch_mode = 2
 
 [node name="CursorIcon" type="TextureRect" parent="ArtCenter/NesFrame"]
@@ -51,7 +63,29 @@ offset_left = 80.0
 offset_top = 144.0
 offset_right = 88.0
 offset_bottom = 152.0
+mouse_filter = 2
 stretch_mode = 2
+
+[node name="HighScoreText" type="Control" parent="ArtCenter/NesFrame"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 240.0
+offset_bottom = 20.0
+script = ExtResource("2_bmp")
+text = "TOP  010000"
+text_color = Color(0.11, 0.15, 0.35, 1)
+shadow_enabled = false
+align_mode = 1
+
+[node name="OnePlayerButton" type="Button" parent="ArtCenter/NesFrame"]
+layout_mode = 0
+offset_left = 74.0
+offset_top = 138.0
+offset_right = 166.0
+offset_bottom = 156.0
+focus_mode = 0
+flat = true
 
 [node name="SafeOverlay" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -62,23 +96,81 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="RightControls" type="VBoxContainer" parent="SafeOverlay"]
+[node name="TopRightArea" type="VBoxContainer" parent="SafeOverlay"]
 layout_mode = 2
 size_flags_horizontal = 8
-size_flags_vertical = 8
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="IconRow" type="HBoxContainer" parent="SafeOverlay/TopRightArea"]
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="PlayButton" type="Button" parent="SafeOverlay/RightControls"]
+[node name="GearButton" type="Button" parent="SafeOverlay/TopRightArea/IconRow"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "PLAY"
+focus_mode = 0
+icon_alignment = 1
 
-[node name="SfxTestButton" type="Button" parent="SafeOverlay/RightControls"]
+[node name="QuitButton" type="Button" parent="SafeOverlay/TopRightArea/IconRow"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "TEST SFX"
+focus_mode = 0
+icon_alignment = 1
 
-[node name="ReimportButton" type="Button" parent="SafeOverlay/RightControls"]
+[node name="GearMenuPanel" type="PanelContainer" parent="SafeOverlay/TopRightArea"]
+visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+size_flags_horizontal = 8
+
+[node name="Pad" type="MarginContainer" parent="SafeOverlay/TopRightArea/GearMenuPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 5
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 5
+theme_override_constants/margin_bottom = 5
+
+[node name="List" type="VBoxContainer" parent="SafeOverlay/TopRightArea/GearMenuPanel/Pad"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SettingsItem" type="Button" parent="SafeOverlay/TopRightArea/GearMenuPanel/Pad/List"]
+custom_minimum_size = Vector2(114, 18)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Label" type="Control" parent="SafeOverlay/TopRightArea/GearMenuPanel/Pad/List/SettingsItem"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_bmp")
+text = "SETTINGS"
+text_color = Color(0.11, 0.24, 0.68, 1)
+shadow_enabled = false
+align_mode = 1
+
+[node name="ReimportItem" type="Button" parent="SafeOverlay/TopRightArea/GearMenuPanel/Pad/List"]
+custom_minimum_size = Vector2(114, 18)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Label" type="Control" parent="SafeOverlay/TopRightArea/GearMenuPanel/Pad/List/ReimportItem"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_bmp")
 text = "RE-IMPORT ROM"
+text_color = Color(0.11, 0.24, 0.68, 1)
+shadow_enabled = false
+align_mode = 1

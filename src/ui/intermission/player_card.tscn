@@ -1,0 +1,46 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/intermission/player_card.gd" id="1_card"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
+
+[node name="PlayerCard" type="CanvasLayer"]
+layer = 25
+script = ExtResource("1_card")
+
+[node name="BlackBg" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Lines" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="PrimaryText" type="Control" parent="Center/Lines"]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_bmp")
+text = "1 PLAYER"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+align_mode = 1
+
+[node name="SecondaryText" type="Control" parent="Center/Lines"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_bmp")
+text = "GAME OVER"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+align_mode = 1

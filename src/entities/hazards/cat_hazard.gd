@@ -7,7 +7,6 @@ enum CatState {
 }
 
 const WORLD_WIDTH: float = 1024.0
-const MAX_LIFETIME: float = 18.0
 const CAT_FLOAT_SPEED: float = 60.0
 
 @onready var sprite: Sprite2D = $Sprite
@@ -20,7 +19,6 @@ var state: CatState = CatState.IDLE
 var _tex_idle: Texture2D
 var _tex_hit_left: Texture2D
 var _tex_hit_right: Texture2D
-var _age: float = 0.0
 var _fly_y: float = 0.0
 var _fly_dir: int = 1
 
@@ -39,7 +37,6 @@ func setup(wx: float, spawn_tier: int, tier_y: float, cam_x: float) -> void:
 	road_y = tier_y
 	_fly_y = tier_y
 	state = CatState.IDLE
-	_age = 0.0
 	sprite.texture = _tex_idle
 	position = Vector2(_wrap_near(world_x, cam_x), road_y)
 	reset_physics_interpolation()
@@ -54,11 +51,10 @@ func trigger_hit(hit_dir: int) -> void:
 	sprite.texture = _tex_hit_right if _fly_dir >= 0 else _tex_hit_left
 
 
-func step_cat(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float) -> bool:
-	_age += delta
+func step_cat(delta: float, cam_x: float, cam_wrapped: bool, despawn_offset: float) -> bool:
 	if state == CatState.IDLE:
 		var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-		if _age >= MAX_LIFETIME or absf(rel_x) > half_view_w + 56.0:
+		if absf(rel_x) > despawn_offset:
 			queue_free()
 			return false
 		position = Vector2(cam_x + rel_x, road_y)
@@ -73,7 +69,7 @@ func step_cat(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float)
 	if cam_wrapped:
 		reset_physics_interpolation()
 
-	if _fly_y <= -10.0 or absf(fly_rel_x) >= half_view_w + 16.0:
+	if _fly_y <= -10.0 or absf(fly_rel_x) >= despawn_offset:
 		queue_free()
 		return false
 	return true

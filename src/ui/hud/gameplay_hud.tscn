@@ -1,55 +1,49 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/hud/gameplay_hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
 
 [node name="GameplayHud" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_hud")
 
-[node name="TopStrip" type="ColorRect" parent="."]
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 24.0
-grow_horizontal = 2
-mouse_filter = 2
-color = Color(0, 0, 0, 0.55)
-
 [node name="SafeMargin" type="MarginContainer" parent="."]
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 30.0
+offset_bottom = 26.0
 grow_horizontal = 2
 mouse_filter = 2
 
 [node name="Row" type="HBoxContainer" parent="SafeMargin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 10
 
-[node name="ScoreLabel" type="Label" parent="SafeMargin/Row"]
+[node name="ScoreText" type="Control" parent="SafeMargin/Row"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
 text = "1UP 000000"
 
-[node name="StageLabel" type="Label" parent="SafeMargin/Row"]
+[node name="RoadText" type="Control" parent="SafeMargin/Row"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "NEW YORK"
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "0%"
 
-[node name="PaintLabel" type="Label" parent="SafeMargin/Row"]
+[node name="OilText" type="Control" parent="SafeMargin/Row"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "ROAD 0%"
-
-[node name="OilLabel" type="Label" parent="SafeMargin/Row"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
 text = "OIL 05"
 
-[node name="BalloonLabel" type="Label" parent="SafeMargin/Row"]
+[node name="BalloonText" type="Control" parent="SafeMargin/Row"]
+visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "BLN 0/3"
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "B1/3"
+text_color = Color(1, 0.85, 0.4, 1)
 
 [node name="LivesBox" type="HBoxContainer" parent="SafeMargin/Row"]
 layout_mode = 2
@@ -63,10 +57,11 @@ size_flags_vertical = 4
 mouse_filter = 2
 stretch_mode = 2
 
-[node name="LivesLabel" type="Label" parent="SafeMargin/Row/LivesBox"]
+[node name="LivesText" type="Control" parent="SafeMargin/Row/LivesBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "x3"
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "3"
 
 [node name="Spacer" type="Control" parent="SafeMargin/Row"]
 layout_mode = 2
@@ -75,31 +70,27 @@ mouse_filter = 2
 
 [node name="NextStageButton" type="Button" parent="SafeMargin/Row"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 focus_mode = 0
 text = "NEXT"
 
-[node name="TitleButton" type="Button" parent="SafeMargin/Row"]
+[node name="PauseButton" type="Button" parent="SafeMargin/Row"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 focus_mode = 0
-text = "TITLE"
+text = "II"
 
-[node name="BannerLabel" type="Label" parent="."]
-visible = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -100.0
-offset_top = -12.0
-offset_right = 100.0
-offset_bottom = 12.0
+[node name="BannerCenter" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-text = "STAGE CLEAR!"
-horizontal_alignment = 1
-vertical_alignment = 1
+
+[node name="BannerText" type="Control" parent="BannerCenter"]
+visible = false
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "READY  3-0"
+align_mode = 1

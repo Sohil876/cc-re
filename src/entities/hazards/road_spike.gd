@@ -50,7 +50,7 @@ func step_spike(
 	delta: float,
 	cam_x: float,
 	cam_wrapped: bool,
-	half_view_w: float,
+	despawn_offset: float,
 	player_wx: float,
 	player_y: float,
 	player_airborne: bool
@@ -68,7 +68,7 @@ func step_spike(
 			jumped_over.emit(self)
 
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-	if absf(rel_x) > half_view_w + 48.0:
+	if absf(rel_x) > despawn_offset:
 		queue_free()
 		return false
 

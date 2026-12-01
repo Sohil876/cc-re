@@ -1,11 +1,18 @@
 extends Node
 
+signal settings_changed
+
 const SETTINGS_PATH := "user://settings.cfg"
+
+# 0 = No Zoom (1.0x), 1 = 0.5x (1.125x), 2 = 1x (1.25x), 3 = 1.5x (1.375x), 4 = 2x (1.5x)
+const ZOOM_FACTORS: Array[float] = [1.0, 1.125, 1.25, 1.375, 1.5]
+const ZOOM_LABELS: Array[String] = ["NO ZOOM", "0.5X", "1X", "1.5X", "2X"]
 
 var pack_stack: Array[String] = ["classic_usa"]
 var bgm_volume: float = 0.85
 var sfx_volume: float = 0.90
 var cache_rom_locally: bool = true
+var camera_zoom_mode: int = 0
 
 
 func _ready() -> void:
@@ -25,6 +32,9 @@ func load_settings() -> void:
 	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", 0.85)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.90)), 0.0, 1.0)
 	cache_rom_locally = bool(cfg.get_value("rom", "cache_locally", true))
+	camera_zoom_mode = clampi(
+		int(cfg.get_value("display", "zoom_mode", 0)), 0, ZOOM_FACTORS.size() - 1
+	)
 
 
 func save_settings() -> void:
@@ -33,7 +43,17 @@ func save_settings() -> void:
 	cfg.set_value("audio", "bgm_volume", bgm_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("rom", "cache_locally", cache_rom_locally)
+	cfg.set_value("display", "zoom_mode", camera_zoom_mode)
 	cfg.save(SETTINGS_PATH)
+	settings_changed.emit()
+
+
+func get_camera_zoom_factor() -> float:
+	return ZOOM_FACTORS[clampi(camera_zoom_mode, 0, ZOOM_FACTORS.size() - 1)]
+
+
+func get_camera_zoom_label() -> String:
+	return ZOOM_LABELS[clampi(camera_zoom_mode, 0, ZOOM_LABELS.size() - 1)]
 
 
 func ensure_pack_in_stack(pack_id: String) -> void:

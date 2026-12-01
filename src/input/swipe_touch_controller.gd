@@ -11,7 +11,9 @@ enum TouchRole {
 
 @export var config: ControlConfig = preload("res://src/data/configs/default_controls.tres")
 
-var _touches: Dictionary = {}  # finger_index (int) -> Dictionary
+var ignore_point_cb: Callable = Callable()
+
+var _touches: Dictionary = {}
 var _pending_turn: int = 0
 var _pending_jump: bool = false
 var _pending_fire: bool = false
@@ -75,6 +77,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _touches.size() >= config.max_simultaneous_touches:
 				return
 			if _is_in_edge_guard(te.position):
+				return
+			if ignore_point_cb.is_valid() and bool(ignore_point_cb.call(te.position)):
 				return
 			_touches[te.index] = {
 				"start_pos": te.position,
@@ -189,7 +193,6 @@ func consume_state() -> InputState:
 			TouchRole.SWIPE_DOWN:
 				st.fast_fall_held = true
 
-	# Keyboard fallback (Up/W = full tier jump, Space = smart/short hop)
 	var kb_left: bool = Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var kb_right: bool = Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
 	var kb_up: bool = Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)

@@ -1,0 +1,150 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/ui/menus/settings_menu.gd" id="1_set"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
+[ext_resource type="Script" path="res://src/ui/common/pixel_volume_bar.gd" id="3_bar"]
+
+[node name="SettingsMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 40
+script = ExtResource("1_set")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+
+[node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
+custom_minimum_size = Vector2(276, 0)
+layout_mode = 2
+
+[node name="Pad" type="MarginContainer" parent="SafeMargin/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Box" type="VBoxContainer" parent="SafeMargin/Center/Panel/Pad"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="Control" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_bmp")
+text = "SETTINGS"
+text_color = Color(0.455, 0.894, 0.988, 1)
+align_mode = 1
+
+[node name="BgmRow" type="HBoxContainer" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="BgmLabel" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/BgmRow"]
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "BGM"
+
+[node name="BgmDown" type="Button" parent="SafeMargin/Center/Panel/Pad/Box/BgmRow"]
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+focus_mode = 0
+text = "-"
+
+[node name="BgmBar" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/BgmRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+script = ExtResource("3_bar")
+
+[node name="BgmUp" type="Button" parent="SafeMargin/Center/Panel/Pad/Box/BgmRow"]
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+focus_mode = 0
+text = "+"
+
+[node name="BgmVal" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/BgmRow"]
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = " 85%"
+
+[node name="SfxRow" type="HBoxContainer" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="SfxLabel" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/SfxRow"]
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "SFX"
+
+[node name="SfxDown" type="Button" parent="SafeMargin/Center/Panel/Pad/Box/SfxRow"]
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+focus_mode = 0
+text = "-"
+
+[node name="SfxBar" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/SfxRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+script = ExtResource("3_bar")
+
+[node name="SfxUp" type="Button" parent="SafeMargin/Center/Panel/Pad/Box/SfxRow"]
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+focus_mode = 0
+text = "+"
+
+[node name="SfxVal" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/SfxRow"]
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = " 90%"
+
+[node name="ZoomRow" type="HBoxContainer" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ZoomLabel" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/ZoomRow"]
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_bmp")
+text = "ZOOM"
+
+[node name="Spacer" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/ZoomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ZoomButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box/ZoomRow"]
+custom_minimum_size = Vector2(92, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+focus_mode = 0
+text = "NO ZOOM"
+
+[node name="BackButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+focus_mode = 0
+text = "BACK"

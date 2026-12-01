@@ -2,7 +2,7 @@ class_name BalloonPickup
 extends Node2D
 
 const WORLD_WIDTH: float = 1024.0
-const DRIFT_SPEED: float = 14.0  # Gentle horizontal drift matching NES sub_99AE + sub_9A26
+const DRIFT_SPEED: float = 14.0
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -21,7 +21,6 @@ func _ready() -> void:
 func setup(wx: float, spawn_tier: int, tier_y: float, move_dir: int, cam_x: float) -> void:
 	world_x = fposmod(wx, WORLD_WIDTH)
 	tier = spawn_tier
-	# Matches NES dat_9A38 ($30/$60/$90/$C0): floats 16 px above the tier road
 	float_y = tier_y - 16.0
 	drift_dir = -1 if move_dir < 0 else 1
 	_collected = false
@@ -29,12 +28,12 @@ func setup(wx: float, spawn_tier: int, tier_y: float, move_dir: int, cam_x: floa
 	reset_physics_interpolation()
 
 
-func step_balloon(delta: float, cam_x: float, cam_wrapped: bool, half_view_w: float) -> bool:
+func step_balloon(delta: float, cam_x: float, cam_wrapped: bool, despawn_offset: float) -> bool:
 	if _collected:
 		return false
 	world_x = fposmod(world_x + float(drift_dir) * DRIFT_SPEED * delta, WORLD_WIDTH)
 	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
-	if absf(rel_x) > half_view_w + 56.0:
+	if absf(rel_x) > despawn_offset:
 		queue_free()
 		return false
 	position = Vector2(cam_x + rel_x, float_y)

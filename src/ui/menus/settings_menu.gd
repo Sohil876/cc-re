@@ -1,0 +1,95 @@
+class_name SettingsMenu
+extends CanvasLayer
+
+signal closed
+
+const VOL_BUTTON_STEP: float = 0.10
+
+@onready var safe_margin: MarginContainer = $SafeMargin
+@onready var bgm_down: Button = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmDown
+@onready var bgm_bar: PixelVolumeBar = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmBar
+@onready var bgm_up: Button = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmUp
+@onready var bgm_val: BitmapText = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmVal
+@onready var sfx_down: Button = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxDown
+@onready var sfx_bar: PixelVolumeBar = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxBar
+@onready var sfx_up: Button = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxUp
+@onready var sfx_val: BitmapText = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxVal
+@onready var zoom_btn: Button = $SafeMargin/Center/Panel/Pad/Box/ZoomRow/ZoomButton
+@onready var back_btn: Button = $SafeMargin/Center/Panel/Pad/Box/BackButton
+
+
+func _ready() -> void:
+	SettingsManager.apply_safe_area_margins(safe_margin, 8)
+	get_viewport().size_changed.connect(
+		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
+	)
+
+	_sync_ui()
+
+	bgm_down.pressed.connect(
+		func() -> void: _set_bgm(SettingsManager.bgm_volume - VOL_BUTTON_STEP, true)
+	)
+	bgm_up.pressed.connect(
+		func() -> void: _set_bgm(SettingsManager.bgm_volume + VOL_BUTTON_STEP, true)
+	)
+	bgm_bar.value_changed.connect(func(v: float) -> void: _set_bgm(v, false))
+	bgm_bar.interaction_ended.connect(func() -> void: AudioManager.play_sfx("sfx/ui_tick"))
+
+	sfx_down.pressed.connect(
+		func() -> void: _set_sfx(SettingsManager.sfx_volume - VOL_BUTTON_STEP, true)
+	)
+	sfx_up.pressed.connect(
+		func() -> void: _set_sfx(SettingsManager.sfx_volume + VOL_BUTTON_STEP, true)
+	)
+	sfx_bar.value_changed.connect(func(v: float) -> void: _set_sfx(v, false))
+	sfx_bar.interaction_ended.connect(func() -> void: AudioManager.play_sfx("sfx/ui_tick"))
+
+	zoom_btn.pressed.connect(_on_zoom_pressed)
+	back_btn.pressed.connect(_close)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_close()
+
+
+func _sync_ui() -> void:
+	bgm_bar.value = SettingsManager.bgm_volume
+	sfx_bar.value = SettingsManager.sfx_volume
+	bgm_val.text = "%3d%%" % int(roundf(SettingsManager.bgm_volume * 100.0))
+	sfx_val.text = "%3d%%" % int(roundf(SettingsManager.sfx_volume * 100.0))
+	zoom_btn.text = SettingsManager.get_camera_zoom_label()
+
+
+func _set_bgm(val: float, play_tick: bool) -> void:
+	SettingsManager.bgm_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
+	AudioManager.apply_volumes()
+	SettingsManager.save_settings()
+	_sync_ui()
+	if play_tick:
+		AudioManager.play_sfx("sfx/ui_tick")
+
+
+func _set_sfx(val: float, play_tick: bool) -> void:
+	SettingsManager.sfx_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
+	AudioManager.apply_volumes()
+	SettingsManager.save_settings()
+	_sync_ui()
+	if play_tick:
+		AudioManager.play_sfx("sfx/ui_tick")
+
+
+func _on_zoom_pressed() -> void:
+	SettingsManager.camera_zoom_mode = (
+		(SettingsManager.camera_zoom_mode + 1) % SettingsManager.ZOOM_FACTORS.size()
+	)
+	SettingsManager.save_settings()
+	AudioManager.play_sfx("sfx/ui_tick")
+	_sync_ui()
+
+
+func _close() -> void:
+	AudioManager.play_sfx("sfx/ui_tick")
+	closed.emit()
+	queue_free()

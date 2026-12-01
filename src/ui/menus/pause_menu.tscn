@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/menus/pause_menu.gd" id="1_pause"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 30
+script = ExtResource("1_pause")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.62)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+
+[node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
+custom_minimum_size = Vector2(168, 0)
+layout_mode = 2
+
+[node name="Pad" type="MarginContainer" parent="SafeMargin/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Box" type="VBoxContainer" parent="SafeMargin/Center/Panel/Pad"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PauseBanner" type="TextureRect" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(80, 16)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ResumeButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+focus_mode = 0
+text = "RESUME"
+
+[node name="SettingsButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+focus_mode = 0
+text = "SETTINGS"
+
+[node name="QuitButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+focus_mode = 0
+text = "QUIT"
