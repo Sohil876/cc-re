@@ -8,7 +8,7 @@ enum PoliceState {
 }
 
 const WORLD_WIDTH: float = 1024.0
-const FALL_SPEED: float = 30.0  # Matches NES sub_DC61 (1 px every 2nd frame)
+const FALL_SPEED: float = 30.0  # Gap fall speed (1 px every 2nd frame)
 const KNOCK_SPEED: float = 260.0
 
 @onready var sprite: AnimatedSprite2D = $CarSprite

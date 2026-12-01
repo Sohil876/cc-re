@@ -13,17 +13,21 @@ var drift_dir: int = -1
 var _collected: bool = false
 
 
-func _ready() -> void:
-	sprite.texture = AssetManager.get_sprite_texture("objects/balloon")
-	sprite.texture_filter = AssetManager.get_active_filter_mode()
-
-
-func setup(wx: float, spawn_tier: int, tier_y: float, move_dir: int, cam_x: float) -> void:
+func setup(
+	wx: float,
+	spawn_tier: int,
+	tier_y: float,
+	move_dir: int,
+	cam_x: float,
+	sprite_key: String = "objects/balloon"
+) -> void:
 	world_x = fposmod(wx, WORLD_WIDTH)
 	tier = spawn_tier
 	float_y = tier_y - 16.0
 	drift_dir = -1 if move_dir < 0 else 1
 	_collected = false
+	sprite.texture = AssetManager.get_sprite_texture(sprite_key)
+	sprite.texture_filter = AssetManager.get_active_filter_mode()
 	position = Vector2(_wrap_near(world_x, cam_x), float_y)
 	reset_physics_interpolation()
 

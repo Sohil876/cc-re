@@ -1,7 +1,6 @@
 class_name GameplayHud
 extends CanvasLayer
 
-signal next_stage_requested
 signal pause_requested
 
 @onready var safe_margin: MarginContainer = $SafeMargin
@@ -11,7 +10,6 @@ signal pause_requested
 @onready var balloon_text: BitmapText = $SafeMargin/Row/BalloonText
 @onready var life_icon: TextureRect = $SafeMargin/Row/LivesBox/LifeIcon
 @onready var lives_text: BitmapText = $SafeMargin/Row/LivesBox/LivesText
-@onready var next_btn: Button = $SafeMargin/Row/NextStageButton
 @onready var pause_btn: Button = $SafeMargin/Row/PauseButton
 @onready var banner_text: BitmapText = $BannerCenter/BannerText
 
@@ -25,15 +23,18 @@ func _ready() -> void:
 	life_icon.texture = AssetManager.get_sprite_texture("ui/hud_life_icon")
 	life_icon.texture_filter = AssetManager.get_active_filter_mode()
 
-	next_btn.pressed.connect(func() -> void: next_stage_requested.emit())
+	pause_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pause_btn.icon = NesUiStyle.make_pixel_icon(NesUiStyle.PAUSE_ICON_PIXELS, NesUiStyle.TEXT_WHITE)
+	NesUiStyle.style_button(
+		pause_btn, NesUiStyle.BORDER_CYAN, NesUiStyle.BG_BTN_PRESSED, Color(0.0, 0.0, 0.0, 0.65), 2
+	)
 	pause_btn.pressed.connect(func() -> void: pause_requested.emit())
 
 
 func is_point_on_button(vp_pos: Vector2) -> bool:
-	for btn in [next_btn, pause_btn]:
-		if btn != null and btn.visible:
-			if btn.get_global_rect().grow(6.0).has_point(vp_pos):
-				return true
+	if pause_btn != null and pause_btn.visible:
+		if pause_btn.get_global_rect().grow(8.0).has_point(vp_pos):
+			return true
 	return false
 
 

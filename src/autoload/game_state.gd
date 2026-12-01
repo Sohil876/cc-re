@@ -14,7 +14,7 @@ const MAX_OIL: int = 99
 const BALLOONS_FOR_WARP: int = 3
 const EXTRA_LIFE_1_SCORE: int = 30000
 const EXTRA_LIFE_2_SCORE: int = 100000
-const MILEAGE_SECONDS_PER_TIER: float = 17.067  # Matches sub_95B2 (256 * 4 / 60s)
+const MILEAGE_SECONDS_PER_TIER: float = 17.067  # 17.067s of driving per mileage tier
 
 var score: int = 0
 var high_score: int = DEFAULT_HIGH_SCORE

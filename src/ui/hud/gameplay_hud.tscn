@@ -10,7 +10,7 @@ script = ExtResource("1_hud")
 [node name="SafeMargin" type="MarginContainer" parent="."]
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 26.0
+offset_bottom = 34.0
 grow_horizontal = 2
 mouse_filter = 2
 
@@ -68,17 +68,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
-[node name="NextStageButton" type="Button" parent="SafeMargin/Row"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 7
-focus_mode = 0
-text = "NEXT"
-
 [node name="PauseButton" type="Button" parent="SafeMargin/Row"]
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
-theme_override_font_sizes/font_size = 7
+size_flags_vertical = 4
 focus_mode = 0
-text = "II"
+icon_alignment = 1
 
 [node name="BannerCenter" type="CenterContainer" parent="."]
 anchors_preset = 15

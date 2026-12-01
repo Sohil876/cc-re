@@ -105,7 +105,6 @@ func _start_stage(index: int) -> void:
 	_active_stage = stage
 	stage.stage_completed.connect(_on_stage_completed)
 	stage.warp_swap_requested.connect(_on_warp_swap_requested)
-	stage.next_stage_requested.connect(_on_next_stage_debug)
 	stage.exit_to_title_requested.connect(_show_title)
 	stage.game_over_requested.connect(_on_game_over)
 
@@ -125,11 +124,6 @@ func _show_stage_clear_screen(completed: StageData) -> void:
 func _on_stage_clear_finished() -> void:
 	_current_stage_idx = (_current_stage_idx + 1) % STAGE_RESOURCES.size()
 	call_deferred("_show_player_ready_then_stage", _current_stage_idx)
-
-
-func _on_next_stage_debug() -> void:
-	_current_stage_idx = (_current_stage_idx + 1) % STAGE_RESOURCES.size()
-	call_deferred("_start_stage", _current_stage_idx)
 
 
 func _on_warp_swap_requested(stages_to_skip: int) -> void:

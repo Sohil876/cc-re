@@ -3,7 +3,6 @@ extends Node2D
 
 signal stage_completed(stage_data: StageData)
 signal warp_swap_requested(stages_to_skip: int)
-signal next_stage_requested
 signal exit_to_title_requested
 signal game_over_requested
 
@@ -23,6 +22,7 @@ const OIL_CAN_SCENE := preload("res://src/entities/projectiles/oil_can.tscn")
 const POLICE_CAR_SCENE := preload("res://src/entities/police/police_car.tscn")
 const OIL_PICKUP_SCENE := preload("res://src/entities/pickups/oil_pickup.tscn")
 const BALLOON_PICKUP_SCENE := preload("res://src/entities/pickups/balloon_pickup.tscn")
+const STAGE_SECRET_SCENE := preload("res://src/entities/pickups/stage_secret.tscn")
 const CAT_HAZARD_SCENE := preload("res://src/entities/hazards/cat_hazard.tscn")
 const ROAD_SPIKE_SCENE := preload("res://src/entities/hazards/road_spike.tscn")
 const SCORE_POPUP_SCENE := preload("res://src/entities/fx/score_popup.tscn")
@@ -41,12 +41,12 @@ const READY_STEP_TIME: float = 0.06
 const CLEAR_HOLD_BEFORE_BONUS_SEC: float = 1.65
 
 # Spawn timing constants
-const POLICE_GRACE_PERIOD: float = 3.0  # Clean 3s police-free start
-const POLICE_CYCLE_SEC: float = 4.267  # 256 frames
+const POLICE_GRACE_PERIOD: float = 3.0
+const POLICE_CYCLE_SEC: float = 4.267
 const POLICE_SLOT_PHASES: Array[float] = [0.0, 1.067, 2.133, 3.217]
 const POLICE_TIER_PAIRS: Array = [[0, 1], [0, 1], [1, 2], [2, 3]]
-const POLICE_SAME_DIR_SPEED: float = 88.0  # Player overtakes at ~32 px/s cruise, ~68 px/s boost
-const POLICE_ONCOMING_SPEED: float = 64.0  # Closing speed ~184 px/s cruise
+const POLICE_SAME_DIR_SPEED: float = 88.0
+const POLICE_ONCOMING_SPEED: float = 64.0
 
 const OIL_SPAWN_DISTANCE_PX: float = 128.0
 const CAT_FIRST_SPAWN: float = 4.267
@@ -94,6 +94,8 @@ var _tier_rows: Array[int] = [9, 15, 21, 27]
 var _road_grid: Array[PackedByteArray] = []
 var _total_paintable: int = 0
 var _painted_count: int = 0
+var _tier0_paintable: int = 0
+var _tier0_painted: int = 0
 var _paint_score_accum: int = 0
 var _stage_sky_color: Color = Color(0, 0.118, 0.455, 1)
 
@@ -121,6 +123,15 @@ var _last_player_tier: int = 0
 var _spike_repeat_timer: float = 0.0
 var _warp_chime_timer: float = 0.0
 
+# Stage secret flags (reset on new stage load)
+var _stage_oil_throws: int = 0
+var _ny_1up_checked: bool = false
+var _paris_heart_unlocked: bool = false
+var _paris_comet_armed: bool = false
+var _paris_comet_spawned: bool = false
+var _delhi_sunset_active: bool = false
+var _tokyo_rabbit_pending: bool = false
+
 var _active_cat: CatHazard = null
 var _active_crash: CrashExplosion = null
 var _pause_menu: PauseMenu = null
@@ -131,8 +142,8 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	player_car.oil_fired.connect(_on_player_oil_fired)
+	player_car.turnaround_fire_pressed.connect(_on_player_turnaround_fire)
 	player_car.wrapped_seam.connect(_on_player_wrapped_seam)
-	hud.next_stage_requested.connect(func() -> void: next_stage_requested.emit())
 	hud.pause_requested.connect(_toggle_pause)
 
 	if input_adapter is SwipeTouchController:
@@ -236,6 +247,10 @@ func _get_despawn_offset() -> float:
 	return minf(_get_visible_half_w() + 36.0, WORLD_WIDTH_PX * 0.5 - 16.0)
 
 
+func _get_bg_scroll_x() -> float:
+	return fposmod(camera.position.x * 0.5, 512.0)
+
+
 func _compute_target_cam_y(car_y: float) -> float:
 	var z: float = _get_zoom_factor()
 	if z <= 1.01:
@@ -254,9 +269,20 @@ func _apply_camera_zoom() -> void:
 	camera.force_update_scroll()
 
 
+func _reset_stage_secrets() -> void:
+	_stage_oil_throws = 0
+	_ny_1up_checked = false
+	_paris_heart_unlocked = false
+	_paris_comet_armed = false
+	_paris_comet_spawned = false
+	_delhi_sunset_active = false
+	_tokyo_rabbit_pending = false
+
+
 func load_stage(data: StageData) -> void:
 	stage_data = data
 	_paint_score_accum = 0
+	_reset_stage_secrets()
 	set_physics_process(true)
 
 	if GameState.oil_count < GameState.STARTING_OIL:
@@ -279,6 +305,7 @@ func apply_warp_destination(new_data: StageData) -> void:
 	var preserved_facing: int = player_car.facing
 	stage_data = new_data
 	_paint_score_accum = 0
+	_reset_stage_secrets()
 	_clear_dynamic_entities()
 	_load_stage_visuals_and_road(stage_data)
 
@@ -327,6 +354,20 @@ func _load_stage_visuals_and_road(data: StageData) -> void:
 	_load_road_layout(data.road_layout_index)
 
 
+func _activate_delhi_sunset() -> void:
+	if _delhi_sunset_active:
+		return
+	_delhi_sunset_active = true
+	var stage_meta := AssetManager.load_stage_cache(stage_data.stage_slug)
+	if stage_meta.has("sunset_sky_color"):
+		_stage_sky_color = Color.html(String(stage_meta["sunset_sky_color"]))
+	sky_rect.color = _stage_sky_color
+	var sun_tex := AssetManager.get_stage_texture(stage_data.stage_slug, "bg_skyline_sunset")
+	if sun_tex != null:
+		for sp in [skyline_left, skyline_center, skyline_right]:
+			sp.texture = sun_tex
+
+
 func _clear_dynamic_entities() -> void:
 	_active_cat = null
 	_active_crash = null
@@ -349,6 +390,7 @@ func _reset_spawner_timers() -> void:
 	_tier_linger_time = 0.0
 	_spike_repeat_timer = 0.0
 	_last_player_tier = 0
+	_tokyo_rabbit_pending = false
 
 
 func _place_player_at_start() -> void:
@@ -437,6 +479,8 @@ func _load_road_layout(layout_index: int) -> void:
 	_road_grid.clear()
 	_total_paintable = 0
 	_painted_count = 0
+	_tier0_paintable = 0
+	_tier0_painted = 0
 
 	var layout := AssetManager.get_road_layout(layout_index)
 	var raw_ys: Array = layout.get("tier_y_px", [72, 120, 168, 216])
@@ -460,6 +504,8 @@ func _load_road_layout(layout_index: int) -> void:
 			if is_road:
 				row_bytes[col] = 1
 				_total_paintable += 1
+				if t == 0:
+					_tier0_paintable += 1
 				_set_road_cell_all_copies(col, tile_row, Vector2i(0, 0))
 		_road_grid.append(row_bytes)
 
@@ -503,6 +549,8 @@ func _try_paint_col(tier: int, col: int) -> void:
 	_road_grid[tier][col] = 2
 	_set_road_cell_all_copies(col, _tier_rows[tier], Vector2i(1, 0))
 	_painted_count += 1
+	if tier == 0:
+		_tier0_painted += 1
 	_paint_score_accum += 1
 	if _paint_score_accum >= ROAD_SCORE_STEP:
 		_paint_score_accum -= ROAD_SCORE_STEP
@@ -791,7 +839,6 @@ func _update_spawners(delta: float, spawn_off: float) -> void:
 			if not crossed:
 				continue
 
-			# Slot 3 only unlocks when lingering >= 17.07s OR mileage >= 12 on odd cycles
 			if slot == 3:
 				var linger_unlocked: bool = _tier_linger_time >= SPIKE_LINGER_THRESHOLD
 				var mileage_unlocked: bool = mileage_tier >= 12 and (cur_cycle & 1) == 1
@@ -820,8 +867,11 @@ func _update_spawners(delta: float, spawn_off: float) -> void:
 			_oil_slots[slot] = null
 			_spawn_oil_pickup(slot, spawn_off)
 
-	# 3. Balloons — steady stage clock (29.87s first, 34.13s thereafter)
-	if _stage_clock >= _balloon_next_time:
+	# 3. Balloons (including Paris Heart Balloon secret)
+	if stage_data.stage_index == 2 and _paris_heart_unlocked:
+		if _count_children_of_type(pickups_root, BalloonPickup) < 1:
+			_spawn_balloon_pickup(spawn_off, "objects/secret_paris_heart")
+	elif _stage_clock >= _balloon_next_time:
 		_balloon_next_time += BALLOON_REPEAT_SPAWN
 		if _count_children_of_type(pickups_root, BalloonPickup) < 1:
 			_spawn_balloon_pickup(spawn_off)
@@ -847,6 +897,52 @@ func _update_spawners(delta: float, spawn_off: float) -> void:
 		if _spike_repeat_timer <= 0.0 and _count_children_of_type(hazards_root, RoadSpike) < 2:
 			_spawn_road_spike()
 			_spike_repeat_timer = SPIKE_REPEAT_INTERVAL
+
+	# 6. Stage Secrets (NY 1UP, Paris Comet, Tokyo Rabbit)
+	_update_stage_secrets(spawn_off)
+
+
+func _update_stage_secrets(spawn_off: float) -> void:
+	if _count_children_of_type(pickups_root, StageSecret) > 0:
+		return
+
+	match stage_data.stage_index:
+		0:
+			# New York Secret: 10th oil throw near skyline wrap (bg_scroll_x >= 472) -> Secret 1UP
+			if not _ny_1up_checked and _stage_oil_throws >= 10:
+				_ny_1up_checked = true
+				if _get_bg_scroll_x() >= 472.0:
+					_spawn_stage_secret(
+						StageSecret.SecretKind.NY_1UP, -spawn_off, _tier_y_px[0] - 24.0
+					)
+		2:
+			# Paris Secret: Tier 0 100% painted + 18 oil + turnaround fire armed -> Comet
+			if _paris_comet_armed and not _paris_comet_spawned:
+				if (
+					_tier0_paintable > 0
+					and _tier0_painted >= _tier0_paintable
+					and GameState.oil_count == 18
+				):
+					_paris_comet_armed = false
+					_paris_comet_spawned = true
+					_spawn_stage_secret(
+						StageSecret.SecretKind.PARIS_COMET, spawn_off, _tier_y_px[0]
+					)
+		5:
+			# Tokyo Secret: jumped cleanly over a road spike -> Flying Rabbit
+			if _tokyo_rabbit_pending:
+				_tokyo_rabbit_pending = false
+				_spawn_stage_secret(
+					StageSecret.SecretKind.TOKYO_RABBIT, spawn_off, _tier_y_px[0] - 32.0
+				)
+
+
+func _spawn_stage_secret(
+	kind: StageSecret.SecretKind, spawn_offset_x: float, start_y: float
+) -> void:
+	var sec: StageSecret = STAGE_SECRET_SCENE.instantiate()
+	pickups_root.add_child(sec)
+	sec.setup(kind, spawn_offset_x, start_y, camera.position.x)
 
 
 func _count_children_of_type(parent: Node, script_type: Variant) -> int:
@@ -898,14 +994,14 @@ func _spawn_oil_pickup(slot: int, spawn_off: float) -> void:
 	_oil_slots[slot] = pickup
 
 
-func _spawn_balloon_pickup(spawn_off: float) -> void:
+func _spawn_balloon_pickup(spawn_off: float, sprite_key: String = "objects/balloon") -> void:
 	var side: int = 1 if (_rng.randi() & 1) == 0 else -1
 	var spawn_wx: float = fposmod(camera.position.x + float(side) * spawn_off, WORLD_WIDTH_PX)
 	var tier: int = _rng.randi_range(0, _tier_y_px.size() - 1)
 
 	var bal: BalloonPickup = BALLOON_PICKUP_SCENE.instantiate()
 	pickups_root.add_child(bal)
-	bal.setup(spawn_wx, tier, _tier_y_px[tier], -side, camera.position.x)
+	bal.setup(spawn_wx, tier, _tier_y_px[tier], -side, camera.position.x, sprite_key)
 
 
 func _spawn_cat_hazard(spawn_off: float, force_player_tier: bool) -> void:
@@ -942,6 +1038,8 @@ func _on_spike_jumped_over(_spike: RoadSpike) -> void:
 	_tier_linger_time = 0.0
 	_spike_repeat_timer = 0.0
 	_cat_linger_accum = 0.0
+	if stage_data.stage_index == 5:
+		_tokyo_rabbit_pending = true
 
 
 func _step_entities(delta: float, despawn_off: float, floor_y: float) -> void:
@@ -974,6 +1072,8 @@ func _step_entities(delta: float, despawn_off: float, floor_y: float) -> void:
 					_oil_slots[child.slot_index] = null
 		elif child is BalloonPickup:
 			child.step_balloon(delta, cam_x, _camera_wrapped_this_tick, despawn_off)
+		elif child is StageSecret:
+			child.step_secret(delta, cam_x, _camera_wrapped_this_tick, despawn_off)
 
 	for child in hazards_root.get_children():
 		if child is CatHazard:
@@ -984,6 +1084,20 @@ func _step_entities(delta: float, despawn_off: float, floor_y: float) -> void:
 	for child in effects_root.get_children():
 		if child is ScorePopup:
 			child.step_popup(delta, cam_x, _camera_wrapped_this_tick)
+
+
+func _collect_balloon_like_reward(wx: float, pop_y: float, allow_london_chain: bool) -> bool:
+	AudioManager.play_sfx("sfx/balloon")
+	GameState.add_score(BALLOON_PICKUP_SCORE)
+	var count: int = GameState.add_balloon()
+	if count >= GameState.BALLOONS_FOR_WARP:
+		_trigger_stage_warp()
+		return true
+	_spawn_score_popup(wx, pop_y, 0)
+	# London Secret: collecting a balloon with exactly 11 oil cans spawns another immediately
+	if allow_london_chain and stage_data.stage_index == 1 and GameState.oil_count == 11:
+		_spawn_balloon_pickup(_get_spawn_offset())
+	return false
 
 
 func _resolve_collisions() -> void:
@@ -1005,13 +1119,18 @@ func _resolve_collisions() -> void:
 			AudioManager.play_sfx("sfx/oil_pickup")
 		elif child is BalloonPickup and child.overlaps_player(p_wx, p_y):
 			child.collect()
-			AudioManager.play_sfx("sfx/balloon")
-			GameState.add_score(BALLOON_PICKUP_SCORE)
-			var count: int = GameState.add_balloon()
-			if count >= GameState.BALLOONS_FOR_WARP:
-				_trigger_stage_warp()
+			if _collect_balloon_like_reward(child.world_x, child.float_y - 16.0, true):
 				return
-			_spawn_score_popup(child.world_x, child.float_y - 16.0, 0)
+		elif child is StageSecret and child.overlaps_player(p_wx, p_y):
+			var sec_kind: StageSecret.SecretKind = child.kind
+			var sec_wx: float = child.world_x
+			var sec_y: float = child.cur_y
+			child.collect()
+			if sec_kind == StageSecret.SecretKind.NY_1UP:
+				GameState.add_life(1)
+			elif sec_kind == StageSecret.SecretKind.TOKYO_RABBIT:
+				if _collect_balloon_like_reward(sec_wx, sec_y - 16.0, false):
+					return
 
 	for child in hazards_root.get_children():
 		if child is CatHazard and child.overlaps_player(p_wx, p_y):
@@ -1087,13 +1206,14 @@ func _on_player_wrapped_seam(_delta_x: float) -> void:
 	_camera_wrapped_this_tick = true
 
 
-func _on_player_oil_fired(
-	wx: float, fire_y: float, facing: int, air_mode: int, player_vx: float
-) -> void:
+func _spawn_oil_projectile(
+	wx: float, fire_y: float, dir: int, air_mode: int, player_vx: float
+) -> bool:
 	if projectiles_root.get_child_count() >= MAX_ACTIVE_OIL:
-		return
+		return false
 	if not GameState.consume_oil():
-		return
+		return false
+	_stage_oil_throws += 1
 	AudioManager.play_sfx("sfx/oil_throw")
 
 	var oil: OilCan = OIL_CAN_SCENE.instantiate()
@@ -1101,13 +1221,37 @@ func _on_player_oil_fired(
 	oil.launch(
 		wx,
 		fire_y,
-		facing,
+		dir,
 		air_mode,
 		player_vx,
 		camera.position.x,
 		_tier_y_px,
 		Callable(self, "has_road_at")
 	)
+	return true
+
+
+func _on_player_oil_fired(
+	wx: float, fire_y: float, facing: int, air_mode: int, player_vx: float
+) -> void:
+	_spawn_oil_projectile(wx, fire_y, facing, air_mode, player_vx)
+
+
+func _on_player_turnaround_fire(wx: float, fire_y: float) -> void:
+	# Mid-turnaround secret hooks + dual oil shot
+	if stage_data.stage_index == 2:
+		if GameState.oil_count == 0:
+			_paris_heart_unlocked = true
+		if not _paris_comet_spawned:
+			_paris_comet_armed = true
+	elif stage_data.stage_index == 4 and not _delhi_sunset_active:
+		var bg_x: float = _get_bg_scroll_x()
+		if bg_x >= 304.0 and bg_x <= 336.0:
+			_activate_delhi_sunset()
+
+	if projectiles_root.get_child_count() == 0 and GameState.oil_count > 0:
+		_spawn_oil_projectile(wx + 6.0, fire_y, 1, 0, 0.0)
+		_spawn_oil_projectile(wx - 6.0, fire_y, -1, 0, 0.0)
 
 
 func _on_score_changed(new_score: int, _high_score: int) -> void:

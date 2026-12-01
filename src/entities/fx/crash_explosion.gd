@@ -6,7 +6,7 @@ signal hearts_phase_started
 const WORLD_WIDTH: float = 1024.0
 const PHASE1_END: float = 1.067  # 64 frames: 6 car pieces burst radially outward
 const PHASE2_END: float = 2.100  # +62 frames: 6 hearts arc outward / drop
-const TOTAL_DURATION: float = 4.800  # 288 frames total (matches sub_952F $90)
+const TOTAL_DURATION: float = 4.800  # 288 frames total crash sequence
 
 # Initial centers of the 3x2 grid of 8x8 car tiles relative to car bottom-center (world_x, crash_y)
 const PIECE_STARTS: Array[Vector2] = [
@@ -18,7 +18,7 @@ const PIECE_STARTS: Array[Vector2] = [
 	Vector2(8.0, -4.0),  # Bottom-Right
 ]
 
-# Exact per-second velocities from dat_958E (1 px/frame at 60 Hz = 60 px/s)
+# Per-second piece velocities (1 px/frame at 60 Hz = 60 px/s)
 const PHASE1_VELS: Array[Vector2] = [
 	Vector2(-60.0, -60.0),
 	Vector2(0.0, -60.0),

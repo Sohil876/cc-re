@@ -6,6 +6,7 @@ signal closed
 const VOL_BUTTON_STEP: float = 0.10
 
 @onready var safe_margin: MarginContainer = $SafeMargin
+@onready var panel: PanelContainer = $SafeMargin/Center/Panel
 @onready var bgm_down: Button = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmDown
 @onready var bgm_bar: PixelVolumeBar = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmBar
 @onready var bgm_up: Button = $SafeMargin/Center/Panel/Pad/Box/BgmRow/BgmUp
@@ -15,6 +16,8 @@ const VOL_BUTTON_STEP: float = 0.10
 @onready var sfx_up: Button = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxUp
 @onready var sfx_val: BitmapText = $SafeMargin/Center/Panel/Pad/Box/SfxRow/SfxVal
 @onready var zoom_btn: Button = $SafeMargin/Center/Panel/Pad/Box/ZoomRow/ZoomButton
+@onready
+var zoom_val: BitmapText = $SafeMargin/Center/Panel/Pad/Box/ZoomRow/ZoomButton/Center/ZoomVal
 @onready var back_btn: Button = $SafeMargin/Center/Panel/Pad/Box/BackButton
 
 
@@ -23,6 +26,14 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(
 		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
 	)
+
+	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
+	for btn in [bgm_down, bgm_up, sfx_down, sfx_up]:
+		NesUiStyle.style_button(
+			btn, NesUiStyle.BORDER_CYAN, NesUiStyle.BG_BTN_PRESSED, NesUiStyle.BG_BTN, 1
+		)
+	NesUiStyle.style_button(zoom_btn, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(back_btn, NesUiStyle.BORDER_CYAN)
 
 	_sync_ui()
 
@@ -59,7 +70,7 @@ func _sync_ui() -> void:
 	sfx_bar.value = SettingsManager.sfx_volume
 	bgm_val.text = "%3d%%" % int(roundf(SettingsManager.bgm_volume * 100.0))
 	sfx_val.text = "%3d%%" % int(roundf(SettingsManager.sfx_volume * 100.0))
-	zoom_btn.text = SettingsManager.get_camera_zoom_label()
+	zoom_val.text = SettingsManager.get_camera_zoom_label()
 
 
 func _set_bgm(val: float, play_tick: bool) -> void:

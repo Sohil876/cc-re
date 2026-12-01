@@ -347,7 +347,7 @@ static func _bake_sprites_and_ui(
 		sp_pals_ids.append(ids)
 		sp_pals_rgb.append(ChrDecoder.nes_pal4_rgb(ids))
 
-	# 6-tile metasprite offsets (reverse loop m=5..0 matching sub_9234)
+	# 6-tile metasprite offsets (reverse loop m=5..0)
 	var offs_base: int = RomVerifier.parse_hex(addrs["player_offsets"]) - cpu_base
 	var offs_x: PackedInt32Array = PackedInt32Array()
 	var offs_y: PackedInt32Array = PackedInt32Array()

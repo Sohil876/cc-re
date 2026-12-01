@@ -22,6 +22,11 @@ func _ready() -> void:
 		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
 	)
 
+	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(resume_btn, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(settings_btn, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(quit_btn, NesUiStyle.BORDER_RED, NesUiStyle.BG_BTN_RED_PRESSED)
+
 	pause_banner.texture = AssetManager.get_sprite_texture("ui/pause_banner")
 	pause_banner.texture_filter = AssetManager.get_active_filter_mode()
 

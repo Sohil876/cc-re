@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/menus/pause_menu.gd" id="1_pause"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
@@ -13,7 +14,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.62)
+color = Color(0, 0, 0, 0.72)
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
 anchors_preset = 15
@@ -26,7 +27,7 @@ grow_vertical = 2
 layout_mode = 2
 
 [node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
-custom_minimum_size = Vector2(168, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
 [node name="Pad" type="MarginContainer" parent="SafeMargin/Center/Panel"]
@@ -48,19 +49,65 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="ResumeButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(144, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
 focus_mode = 0
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/Center/Panel/Pad/Box/ResumeButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Label" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/ResumeButton/Center"]
+layout_mode = 2
+script = ExtResource("2_bmp")
 text = "RESUME"
+shadow_enabled = false
+align_mode = 1
 
 [node name="SettingsButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(144, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
 focus_mode = 0
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/Center/Panel/Pad/Box/SettingsButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Label" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/SettingsButton/Center"]
+layout_mode = 2
+script = ExtResource("2_bmp")
 text = "SETTINGS"
+shadow_enabled = false
+align_mode = 1
 
 [node name="QuitButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(144, 22)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
 focus_mode = 0
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/Center/Panel/Pad/Box/QuitButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Label" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/QuitButton/Center"]
+layout_mode = 2
+script = ExtResource("2_bmp")
 text = "QUIT"
+text_color = Color(1, 0.56, 0.54, 1)
+shadow_enabled = false
+align_mode = 1

@@ -3,6 +3,7 @@ extends Node2D
 
 # air_mode: 0 = horizontal (grounded/apex), 1 = diagonal down-forward (jump rise/fall), 2 = straight drop (ledge fall)
 signal oil_fired(world_x: float, fire_y: float, facing: int, air_mode: int, player_vx: float)
+signal turnaround_fire_pressed(world_x: float, fire_y: float)
 signal wrapped_seam(delta_x: float)
 
 enum MoveState {
@@ -18,11 +19,11 @@ const CAR_HEIGHT: float = 16.0
 const ROAD_THICKNESS: float = 8.0
 const HOLD_EXTEND_MIN_TIME: float = 0.165
 
-# Exact original post-turn recovery & wheelie schedule (sub_9137: 40 frames = 0.667s)
-const WHEELIE_START_TIME: float = 0.267  # 16 frames settle drive
-const WHEELIE_MID_START: float = 0.400  # 24 frames high wheelie start
-const WHEELIE_MID_END: float = 0.533  # 32 frames high wheelie end
-const POST_TURN_LOCK_TIME: float = 0.667  # 40 frames jump unlocks
+# Post-turn recovery & wheelie schedule (40 frames = 0.667s)
+const WHEELIE_START_TIME: float = 0.267
+const WHEELIE_MID_START: float = 0.400
+const WHEELIE_MID_END: float = 0.533
+const POST_TURN_LOCK_TIME: float = 0.667
 
 @export var player_id: int = 0
 @export var physics: PhysicsConfig = preload("res://src/data/configs/default_physics.tres")
@@ -165,17 +166,20 @@ func step_physics(delta: float, inp: InputState) -> void:
 		wrap_delta = WORLD_WIDTH
 	world_x = raw_x
 
-	# 2. Oil fire (grounded/apex horizontal, jump diagonal, ledge-fall straight drop)
+	# 2. Oil fire (mid-spin turnaround fires dual shot + secret triggers, otherwise 3-mode shot)
 	if inp.fire_just_pressed:
-		var air_mode: int = 0
-		if state == MoveState.GROUNDED or state == MoveState.APEX:
-			air_mode = 0
-		elif state == MoveState.FALLING and not _jumped_airborne:
-			air_mode = 2
+		if _is_turning and absf(vel_x) < 48.0:
+			turnaround_fire_pressed.emit(world_x, position.y - 8.0)
 		else:
-			air_mode = 1
-		var spawn_x: float = world_x if air_mode == 2 else (world_x + float(facing) * 8.0)
-		oil_fired.emit(spawn_x, position.y - 8.0, facing, air_mode, vel_x)
+			var air_mode: int = 0
+			if state == MoveState.GROUNDED or state == MoveState.APEX:
+				air_mode = 0
+			elif state == MoveState.FALLING and not _jumped_airborne:
+				air_mode = 2
+			else:
+				air_mode = 1
+			var spawn_x: float = world_x if air_mode == 2 else (world_x + float(facing) * 8.0)
+			oil_fired.emit(spawn_x, position.y - 8.0, facing, air_mode, vel_x)
 
 	# 3. Vertical state machine
 	var prev_y: float = position.y

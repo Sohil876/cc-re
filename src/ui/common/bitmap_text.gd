@@ -49,6 +49,17 @@ const EXTRA_GLYPH_PATTERNS: Dictionary = {
 		"........",
 		"........",
 	],
+	"+":
+	[
+		"........",
+		"...XX...",
+		"...XX...",
+		".XXXXXX.",
+		".XXXXXX.",
+		"...XX...",
+		"...XX...",
+		"........",
+	],
 }
 
 static var _extra_textures: Dictionary = {}
