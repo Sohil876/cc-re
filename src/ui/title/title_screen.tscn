@@ -109,6 +109,12 @@ size_flags_horizontal = 8
 mouse_filter = 2
 theme_override_constants/separation = 6
 
+[node name="InfoButton" type="Button" parent="SafeOverlay/TopRightArea/IconRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+focus_mode = 0
+icon_alignment = 1
+
 [node name="GearButton" type="Button" parent="SafeOverlay/TopRightArea/IconRow"]
 custom_minimum_size = Vector2(22, 22)
 layout_mode = 2

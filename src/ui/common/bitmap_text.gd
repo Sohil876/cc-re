@@ -60,6 +60,28 @@ const EXTRA_GLYPH_PATTERNS: Dictionary = {
 		"...XX...",
 		"........",
 	],
+	"-":
+	[
+		"........",
+		"........",
+		"........",
+		".XXXXXX.",
+		".XXXXXX.",
+		"........",
+		"........",
+		"........",
+	],
+	".":
+	[
+		"........",
+		"........",
+		"........",
+		"........",
+		"........",
+		"...XX...",
+		"...XX...",
+		"........",
+	],
 }
 
 static var _extra_textures: Dictionary = {}
@@ -188,7 +210,14 @@ func _draw() -> void:
 				continue
 
 			var dst := Rect2(start_x + float(i) * step, y_pos, step, step)
-			if _glyph_map.has(ch):
+			if _extra_textures.has(ch):
+				var etex: Texture2D = _extra_textures[ch]
+				if shadow_enabled:
+					draw_texture_rect(
+						etex, Rect2(dst.position + shadow_off, dst.size), false, shadow_color
+					)
+				draw_texture_rect(etex, dst, false, text_color)
+			elif _glyph_map.has(ch):
 				var gi: int = int(_glyph_map[ch])
 				@warning_ignore("integer_division")
 				var src_row: int = gi / _atlas_cols
@@ -204,10 +233,3 @@ func _draw() -> void:
 						_font_tex, Rect2(dst.position + shadow_off, dst.size), src, shadow_color
 					)
 				draw_texture_rect_region(_font_tex, dst, src, text_color)
-			elif _extra_textures.has(ch):
-				var etex: Texture2D = _extra_textures[ch]
-				if shadow_enabled:
-					draw_texture_rect(
-						etex, Rect2(dst.position + shadow_off, dst.size), false, shadow_color
-					)
-				draw_texture_rect(etex, dst, false, text_color)

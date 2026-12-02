@@ -4,11 +4,27 @@ signal play_requested
 signal reimport_requested
 
 const SETTINGS_MENU_SCENE := preload("res://src/ui/menus/settings_menu.tscn")
+const ABOUT_MENU_SCENE := preload("res://src/ui/menus/about_menu.tscn")
 
 const NES_BLUE := Color(0.13, 0.30, 0.78, 1.0)
 const NES_RED := Color(0.78, 0.14, 0.12, 1.0)
 const NES_BG_FILL := Color(0.95, 0.96, 0.95, 1.0)
 const NES_DISABLED_GREY := Color(0.68, 0.69, 0.71, 1.0)
+
+const INFO_ICON_PIXELS: Array[String] = [
+	"............",
+	".....XX.....",
+	".....XX.....",
+	"............",
+	"...XXXX.....",
+	".....XX.....",
+	".....XX.....",
+	".....XX.....",
+	".....XX.....",
+	".....XX.....",
+	"...XXXXXX...",
+	"............",
+]
 
 const GEAR_ICON_PIXELS: Array[String] = [
 	"....XXXX....",
@@ -49,6 +65,7 @@ const QUIT_ICON_PIXELS: Array[String] = [
 @onready var one_player_btn: Button = $ArtCenter/NesFrame/OnePlayerButton
 @onready var safe_overlay: MarginContainer = $SafeOverlay
 @onready var top_right_area: VBoxContainer = $SafeOverlay/TopRightArea
+@onready var info_btn: Button = $SafeOverlay/TopRightArea/IconRow/InfoButton
 @onready var gear_btn: Button = $SafeOverlay/TopRightArea/IconRow/GearButton
 @onready var quit_btn: Button = $SafeOverlay/TopRightArea/IconRow/QuitButton
 @onready var gear_menu_panel: PanelContainer = $SafeOverlay/TopRightArea/GearMenuPanel
@@ -56,6 +73,7 @@ const QUIT_ICON_PIXELS: Array[String] = [
 @onready var reimport_item: Button = $SafeOverlay/TopRightArea/GearMenuPanel/Pad/List/ReimportItem
 
 var _settings_inst: SettingsMenu = null
+var _about_inst: AboutMenu = null
 
 
 func _ready() -> void:
@@ -66,6 +84,7 @@ func _ready() -> void:
 
 	_apply_nes_ui_styles()
 	one_player_btn.pressed.connect(_on_play_pressed)
+	info_btn.pressed.connect(_on_info_pressed)
 	gear_btn.pressed.connect(_on_gear_pressed)
 	quit_btn.pressed.connect(_on_quit_pressed)
 	settings_item.pressed.connect(_on_settings_pressed)
@@ -76,9 +95,13 @@ func _ready() -> void:
 	AudioManager.play_bgm("bgm/title", true)
 
 
+func _has_modal_open() -> bool:
+	return is_instance_valid(_settings_inst) or is_instance_valid(_about_inst)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if is_instance_valid(_settings_inst):
+		if _has_modal_open():
 			return
 		if gear_menu_panel.visible:
 			gear_menu_panel.visible = false
@@ -87,7 +110,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_instance_valid(_settings_inst):
+	if _has_modal_open():
 		return
 
 	if gear_menu_panel.visible:
@@ -160,11 +183,14 @@ func _apply_nes_ui_styles() -> void:
 	one_player_btn.add_theme_stylebox_override("pressed", press_hint)
 	one_player_btn.add_theme_stylebox_override("focus", empty_box)
 
+	info_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	gear_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	quit_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	info_btn.icon = _make_pixel_icon(INFO_ICON_PIXELS, NES_BLUE)
 	gear_btn.icon = _make_pixel_icon(GEAR_ICON_PIXELS, NES_BLUE)
 	quit_btn.icon = _make_pixel_icon(QUIT_ICON_PIXELS, NES_RED)
 
+	_style_nes_button(info_btn, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
 	_style_nes_button(gear_btn, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
 	_style_nes_button(quit_btn, NES_RED, Color(0.99, 0.86, 0.85, 1.0))
 
@@ -222,6 +248,16 @@ func _build_disabled_2p_overlay(bg_tex: ImageTexture, bg_col: Color) -> void:
 	two_player_disabled.texture = ImageTexture.create_from_image(sub)
 
 
+func _on_info_pressed() -> void:
+	gear_menu_panel.visible = false
+	if _has_modal_open():
+		return
+	AudioManager.play_sfx("sfx/ui_tick")
+	_about_inst = ABOUT_MENU_SCENE.instantiate()
+	add_child(_about_inst)
+	_about_inst.closed.connect(func() -> void: _about_inst = null)
+
+
 func _on_gear_pressed() -> void:
 	AudioManager.play_sfx("sfx/ui_tick")
 	gear_menu_panel.visible = not gear_menu_panel.visible
@@ -229,7 +265,7 @@ func _on_gear_pressed() -> void:
 
 func _on_settings_pressed() -> void:
 	gear_menu_panel.visible = false
-	if is_instance_valid(_settings_inst):
+	if _has_modal_open():
 		return
 	AudioManager.play_sfx("sfx/ui_tick")
 	_settings_inst = SETTINGS_MENU_SCENE.instantiate()

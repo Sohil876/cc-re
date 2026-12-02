@@ -1,0 +1,115 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/menus/about_menu.gd" id="1_about"]
+[ext_resource type="Script" path="res://src/ui/common/bitmap_text.gd" id="2_bmp"]
+
+[node name="AboutMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 40
+script = ExtResource("1_about")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+
+[node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
+custom_minimum_size = Vector2(228, 0)
+layout_mode = 2
+
+[node name="Pad" type="MarginContainer" parent="SafeMargin/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Box" type="VBoxContainer" parent="SafeMargin/Center/Panel/Pad"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/Center/Panel/Pad/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="AppIcon" type="TextureRect" parent="SafeMargin/Center/Panel/Pad/Box/HeaderRow"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleCol" type="VBoxContainer" parent="SafeMargin/Center/Panel/Pad/Box/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="TitleText" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/HeaderRow/TitleCol"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "CC-RE"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+
+[node name="VersionText" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/HeaderRow/TitleCol"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "V1.0.0"
+shadow_enabled = false
+
+[node name="GithubButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/Center/Panel/Pad/Box/GithubButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Label" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/GithubButton/Center"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "GITHUB: SOHIL876/CC-RE"
+text_color = Color(0.455, 0.894, 0.988, 1)
+shadow_enabled = false
+align_mode = 1
+
+[node name="BackButton" type="Button" parent="SafeMargin/Center/Panel/Pad/Box"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/Center/Panel/Pad/Box/BackButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Label" type="Control" parent="SafeMargin/Center/Panel/Pad/Box/BackButton/Center"]
+layout_mode = 2
+script = ExtResource("2_bmp")
+text = "BACK"
+shadow_enabled = false
+align_mode = 1

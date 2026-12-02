@@ -11,9 +11,15 @@ config_version=5
 [application]
 
 config/name="CC-RE"
+config/version="1.0.0"
 run/main_scene="res://src/main/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+config/icon="uid://3ifrsrtnwdbr"
+boot_splash/show_image=false
+boot_splash/stretch_mode=0
+boot_splash/use_filter=false
+boot_splash/image="uid://3ifrsrtnwdbr"
 
 [autoload]
 
@@ -26,6 +32,8 @@ GameState="*uid://p70ujkh5s63s"
 
 window/size/viewport_width=426
 window/size/viewport_height=240
+window/size/window_width_override=1278
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
@@ -44,3 +52,4 @@ common/physics_interpolation=true
 textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
