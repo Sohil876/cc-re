@@ -1,7 +1,5 @@
 extends Node
 
-signal bgm_finished(key: String)
-
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
 const SFX_POOL_SIZE := 6
@@ -91,7 +89,4 @@ func play_sfx(key: String) -> void:
 
 
 func _on_bgm_finished() -> void:
-	var finished_key := _current_bgm_key
 	_current_bgm_key = ""
-	if not finished_key.is_empty():
-		bgm_finished.emit(finished_key)

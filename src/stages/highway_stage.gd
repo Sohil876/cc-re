@@ -265,7 +265,6 @@ func _apply_camera_zoom() -> void:
 	camera.zoom = Vector2(z, z)
 	_cam_y = _compute_target_cam_y(player_car.position.y)
 	camera.position = Vector2(player_car.world_x, _cam_y)
-	camera.force_update_scroll()
 	camera.reset_physics_interpolation()
 	camera.force_update_scroll()
 

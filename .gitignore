@@ -20,3 +20,6 @@ gdtoolkit/
 *.keystore
 *.jks
 export_presets.cfg
+
+# Others
+.nomedia

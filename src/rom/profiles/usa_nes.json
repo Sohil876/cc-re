@@ -38,8 +38,7 @@
   },
   "stage_overrides": {
     "sunset_stage_index": 4,
-    "sunset_sky_nes": "0x07",
-    "paris_sp1_color1_nes": "0x37"
+    "sunset_sky_nes": "0x07"
   },
   "police_variants": [
     { "name": "police_new_york", "bank": 0, "tile_delta": "0x00", "sp1_override": -1, "stages": ["01_new_york"] },

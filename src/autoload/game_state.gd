@@ -4,7 +4,6 @@ signal score_changed(score: int, high_score: int)
 signal lives_changed(lives: int)
 signal oil_changed(oil: int)
 signal balloons_changed(balloons: int)
-signal extra_life_awarded(new_lives: int)
 
 const PROGRESS_PATH := "user://progress.json"
 const DEFAULT_HIGH_SCORE: int = 10000
@@ -91,7 +90,6 @@ func add_score(points: int) -> void:
 func add_life(amount: int = 1) -> void:
 	lives = clampi(lives + amount, 0, 99)
 	lives_changed.emit(lives)
-	extra_life_awarded.emit(lives)
 	AudioManager.play_sfx("sfx/extra_life")
 
 

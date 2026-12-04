@@ -280,16 +280,6 @@ class PixelCanvas:
 				buf[p + 2] = pal4_rgb[cbase + 2]
 				buf[p + 3] = 255
 
-	func blit_from(src: PixelCanvas, dst_x: int, dst_y: int) -> void:
-		for sy in range(src.h):
-			var dy: int = dst_y + sy
-			if dy < 0 or dy >= h:
-				continue
-			var src_row: int = sy * src.w * 4
-			var dst_row: int = (dy * w + dst_x) * 4
-			for i in range(src.w * 4):
-				buf[dst_row + i] = src.buf[src_row + i]
-
 	func non_transparent_bbox() -> Rect2i:
 		var minx: int = w
 		var miny: int = h

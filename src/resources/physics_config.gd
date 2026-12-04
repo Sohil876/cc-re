@@ -5,7 +5,6 @@ extends Resource
 @export var cruise_speed: float = 120.0
 @export var boost_speed: float = 156.0
 @export var turn_accel: float = 450.0
-@export var turn_visual_threshold: float = 60.0
 
 @export_group("Vertical & Jumping")
 @export var short_hop_height: float = 22.0
