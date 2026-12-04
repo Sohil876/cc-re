@@ -78,17 +78,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _has_modal_open():
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and gear_menu_panel.visible:
-			gear_menu_panel.visible = false
-			get_viewport().set_input_as_handled()
-		elif (
-			event.keycode == KEY_ENTER
-			or event.keycode == KEY_KP_ENTER
-			or event.keycode == KEY_SPACE
-		):
-			get_viewport().set_input_as_handled()
-			_on_play_pressed()
+	if event.is_action_pressed("ui_cancel") and gear_menu_panel.visible:
+		gear_menu_panel.visible = false
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_on_play_pressed()
 
 
 func _apply_nes_ui_styles() -> void:

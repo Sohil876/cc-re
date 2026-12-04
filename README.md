@@ -47,13 +47,22 @@ All sprites, stages, road layouts, and audio are extracted and baked locally.
 - **Tap:** Throw oil
 - **Pause icon / Back:** Pause
 
-**Keyboard**
+**Keyboard** *(untested)*
 
 - **Arrows / WASD:** Turn, boost, tier jump (`Up`/`W`), fast fall (`Down`/`S`)
 - **Space:** Short hop (hold to extend)
 - **Z / X / Ctrl:** Throw oil
-- **Enter:** Start game
+- **Enter / Space:** Start game
 - **Esc / P:** Pause
+
+**Gamepad** *(untested)*
+
+- **D-Pad / Left Stick Left & Right:** Turn around (hold to boost)
+- **A / Cross:** Short hop (hold to extend)
+- **D-Pad / Left Stick Up:** Tier jump
+- **D-Pad / Left Stick Down:** Fast fall
+- **X / Square, B / Circle, RB / R1:** Throw oil
+- **Start:** Pause
 
 ## License
 

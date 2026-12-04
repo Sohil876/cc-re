@@ -42,10 +42,9 @@ func handle_back() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(_settings_inst):
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
-			get_viewport().set_input_as_handled()
-			resume_requested.emit()
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		resume_requested.emit()
 
 
 func _on_settings_pressed() -> void:

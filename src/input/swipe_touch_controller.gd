@@ -13,15 +13,11 @@ enum TouchRole {
 
 var ignore_point_cb: Callable = Callable()
 
+var _state := InputState.new()
 var _touches: Dictionary = {}
 var _pending_turn: int = 0
 var _pending_jump: bool = false
 var _pending_fire: bool = false
-
-var _prev_kb_jump: bool = false
-var _prev_kb_fire: bool = false
-var _prev_kb_left: bool = false
-var _prev_kb_right: bool = false
 
 
 func _notification(what: int) -> void:
@@ -34,10 +30,7 @@ func reset_inputs() -> void:
 	_pending_turn = 0
 	_pending_jump = false
 	_pending_fire = false
-	_prev_kb_jump = false
-	_prev_kb_fire = false
-	_prev_kb_left = false
-	_prev_kb_right = false
+	_state.reset_all()
 
 
 func _dp_to_vp(dp: float) -> float:
@@ -170,14 +163,14 @@ func _process_drag(finger_idx: int, pos: Vector2) -> void:
 
 
 func consume_state() -> InputState:
-	var st := InputState.new()
+	_state.reset_all()
 	if not enabled:
 		reset_inputs()
-		return st
+		return _state
 
-	st.turn_request = _pending_turn
-	st.jump_just_pressed = _pending_jump
-	st.fire_just_pressed = _pending_fire
+	_state.turn_request = _pending_turn
+	_state.jump_just_pressed = _pending_jump
+	_state.fire_just_pressed = _pending_fire
 	_pending_turn = 0
 	_pending_jump = false
 	_pending_fire = false
@@ -185,47 +178,39 @@ func consume_state() -> InputState:
 	for info in _touches.values():
 		match int(info["role"]):
 			TouchRole.SWIPE_LEFT:
-				st.boost_dir = -1
+				_state.boost_dir = -1
 			TouchRole.SWIPE_RIGHT:
-				st.boost_dir = 1
+				_state.boost_dir = 1
 			TouchRole.SWIPE_UP:
-				st.jump_held = true
+				_state.jump_held = true
 			TouchRole.SWIPE_DOWN:
-				st.fast_fall_held = true
+				_state.fast_fall_held = true
 
-	var kb_left: bool = Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
-	var kb_right: bool = Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
-	var kb_up: bool = Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
-	var kb_space: bool = Input.is_key_pressed(KEY_SPACE)
-	var kb_jump: bool = kb_up or kb_space
-	var kb_down: bool = Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
-	var kb_fire: bool = (
-		Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_X) or Input.is_key_pressed(KEY_CTRL)
-	)
+	var act_left: bool = Input.is_action_pressed("move_left")
+	var act_right: bool = Input.is_action_pressed("move_right")
+	var act_tier: bool = Input.is_action_pressed("tier_jump")
+	var act_tier_just: bool = Input.is_action_just_pressed("tier_jump")
+	var act_jump: bool = act_tier or Input.is_action_pressed("jump")
 
-	if kb_left and not _prev_kb_left:
-		st.turn_request = -1
-	elif kb_right and not _prev_kb_right:
-		st.turn_request = 1
-	if kb_left and not kb_right:
-		st.boost_dir = -1
-	elif kb_right and not kb_left:
-		st.boost_dir = 1
+	if Input.is_action_just_pressed("move_left"):
+		_state.turn_request = -1
+	elif Input.is_action_just_pressed("move_right"):
+		_state.turn_request = 1
 
-	if kb_jump:
-		st.jump_held = true
-		if kb_up:
-			st.force_tier_jump = true
-		if not _prev_kb_jump:
-			st.jump_just_pressed = true
-	if kb_down:
-		st.fast_fall_held = true
-	if kb_fire and not _prev_kb_fire:
-		st.fire_just_pressed = true
+	if act_left and not act_right:
+		_state.boost_dir = -1
+	elif act_right and not act_left:
+		_state.boost_dir = 1
 
-	_prev_kb_left = kb_left
-	_prev_kb_right = kb_right
-	_prev_kb_jump = kb_jump
-	_prev_kb_fire = kb_fire
+	if act_jump:
+		_state.jump_held = true
+	if act_tier or act_tier_just:
+		_state.force_tier_jump = true
+	if act_tier_just or Input.is_action_just_pressed("jump"):
+		_state.jump_just_pressed = true
+	if Input.is_action_pressed("fast_fall"):
+		_state.fast_fall_held = true
+	if Input.is_action_just_pressed("fire"):
+		_state.fire_just_pressed = true
 
-	return st
+	return _state

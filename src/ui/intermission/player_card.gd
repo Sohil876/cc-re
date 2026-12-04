@@ -53,6 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and event.button_index == MOUSE_BUTTON_LEFT
 		)
 		or (event is InputEventKey and event.pressed and not event.echo)
+		or (event is InputEventJoypadButton and event.pressed)
 	):
 		_finish()
 

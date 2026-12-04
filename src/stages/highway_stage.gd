@@ -186,11 +186,9 @@ func handle_back() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(_pause_menu):
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
-			if _flow == StageFlow.PLAYING:
-				get_viewport().set_input_as_handled()
-				_open_pause_menu()
+	if event.is_action_pressed("pause") and _flow == StageFlow.PLAYING:
+		get_viewport().set_input_as_handled()
+		_open_pause_menu()
 
 
 func _toggle_pause() -> void:

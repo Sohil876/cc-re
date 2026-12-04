@@ -59,7 +59,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close()
 
@@ -73,7 +73,7 @@ func _sync_ui() -> void:
 
 
 func _set_bgm(val: float, commit_now: bool) -> void:
-	SettingsManager.bgm_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
+	SettingsManager.bgm_volume = clampf(roundf(val * 10.0) / 10.0, 0.0, 1.0)
 	AudioManager.apply_volumes()
 	_sync_ui()
 	if commit_now:
@@ -85,7 +85,7 @@ func _set_bgm(val: float, commit_now: bool) -> void:
 
 
 func _set_sfx(val: float, commit_now: bool) -> void:
-	SettingsManager.sfx_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
+	SettingsManager.sfx_volume = clampf(roundf(val * 10.0) / 10.0, 0.0, 1.0)
 	AudioManager.apply_volumes()
 	_sync_ui()
 	if commit_now:

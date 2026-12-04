@@ -9,7 +9,7 @@ const ZOOM_FACTORS: Array[float] = [1.0, 1.125, 1.25, 1.375, 1.5]
 const ZOOM_LABELS: Array[String] = ["NO ZOOM", "0.5X", "1X", "1.5X", "2X"]
 
 var pack_stack: Array[String] = ["classic_usa"]
-var bgm_volume: float = 0.85
+var bgm_volume: float = 0.80
 var sfx_volume: float = 0.90
 var cache_rom_locally: bool = true
 var camera_zoom_mode: int = 0
@@ -29,8 +29,12 @@ func load_settings() -> void:
 		pack_stack.clear()
 		for p in saved_stack:
 			pack_stack.append(String(p))
-	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", 0.85)), 0.0, 1.0)
-	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.90)), 0.0, 1.0)
+	bgm_volume = clampf(
+		roundf(float(cfg.get_value("audio", "bgm_volume", 0.80)) * 10.0) / 10.0, 0.0, 1.0
+	)
+	sfx_volume = clampf(
+		roundf(float(cfg.get_value("audio", "sfx_volume", 0.90)) * 10.0) / 10.0, 0.0, 1.0
+	)
 	cache_rom_locally = bool(cfg.get_value("rom", "cache_locally", true))
 	camera_zoom_mode = clampi(
 		int(cfg.get_value("display", "zoom_mode", 0)), 0, ZOOM_FACTORS.size() - 1

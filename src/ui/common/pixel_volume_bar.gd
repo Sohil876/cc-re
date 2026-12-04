@@ -5,9 +5,9 @@ signal value_changed(new_value: float)
 signal interaction_ended
 
 const SEGMENTS: int = 10
-const STEP_SIZE: float = 0.05
+const STEP_SIZE: float = 0.10
 
-var value: float = 0.85:
+var value: float = 0.80:
 	set(v):
 		value = clampf(v, 0.0, 1.0)
 		queue_redraw()
