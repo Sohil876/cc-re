@@ -3,7 +3,6 @@ extends Node2D
 
 signal hearts_phase_started
 
-const WORLD_WIDTH: float = 1024.0
 const PHASE1_END: float = 1.067  # 64 frames: 6 car pieces burst radially outward
 const PHASE2_END: float = 2.100  # +62 frames: 6 hearts arc outward / drop
 const TOTAL_DURATION: float = 4.800  # 288 frames total crash sequence
@@ -56,7 +55,7 @@ var _offsets: Array[Vector2] = []
 func setup(
 	wx: float, car_bottom_y: float, cam_x: float, car_frame_tex: Texture2D, car_flip_h: bool
 ) -> void:
-	world_x = fposmod(wx, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(wx)
 	_base_y = car_bottom_y
 	_age = 0.0
 	_hearts_active = false
@@ -99,7 +98,7 @@ func setup(
 		_pieces.append(sp)
 		_offsets.append(PIECE_STARTS[i])
 
-	position = Vector2(_wrap_near(world_x, cam_x), _base_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), _base_y)
 	reset_physics_interpolation()
 
 
@@ -128,11 +127,7 @@ func step_explosion(delta: float, cam_x: float, cam_wrapped: bool) -> bool:
 		_offsets[i] += vels[i] * delta
 		_pieces[i].position = _offsets[i]
 
-	position = Vector2(_wrap_near(world_x, cam_x), _base_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), _base_y)
 	if cam_wrapped:
 		reset_physics_interpolation()
 	return true
-
-
-static func _wrap_near(wx: float, cam_x: float) -> float:
-	return cam_x + wrapf(wx - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)

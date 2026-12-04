@@ -7,8 +7,6 @@ enum SecretKind {
 	TOKYO_RABBIT,
 }
 
-const WORLD_WIDTH: float = 1024.0
-
 # Tokyo Rabbit vertical wave steps (vy px/s, duration sec)
 const RABBIT_WAVE: Array = [
 	[60.0, 1.267],
@@ -38,7 +36,7 @@ var _wave_timer: float = 0.0
 func setup(p_kind: SecretKind, spawn_offset_x: float, start_y: float, cam_x: float) -> void:
 	kind = p_kind
 	_screen_offset_x = spawn_offset_x
-	world_x = fposmod(cam_x + _screen_offset_x, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(cam_x + _screen_offset_x)
 	cur_y = start_y
 	_collected = false
 	_wave_idx = 0
@@ -55,7 +53,7 @@ func setup(p_kind: SecretKind, spawn_offset_x: float, start_y: float, cam_x: flo
 
 	sprite.texture = AssetManager.get_sprite_texture(key)
 	sprite.texture_filter = AssetManager.get_active_filter_mode()
-	position = Vector2(_wrap_near(world_x, cam_x), cur_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), cur_y)
 	reset_physics_interpolation()
 
 
@@ -81,7 +79,7 @@ func step_secret(delta: float, cam_x: float, cam_wrapped: bool, despawn_offset: 
 				_wave_timer -= float(step_entry[1])
 				_wave_idx += 1
 
-	world_x = fposmod(cam_x + _screen_offset_x, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(cam_x + _screen_offset_x)
 	if absf(_screen_offset_x) > despawn_offset or cur_y < -20.0 or cur_y > 256.0:
 		queue_free()
 		return false
@@ -99,7 +97,7 @@ func is_collectible() -> bool:
 func overlaps_player(player_wx: float, player_y: float) -> bool:
 	if not is_collectible():
 		return false
-	var dx: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
+	var dx: float = HighwayMath.wrapped_dx(world_x, player_wx)
 	var dy: float = absf((cur_y - 8.0) - (player_y - 8.0))
 	return dx <= 15.0 and dy <= 15.0
 
@@ -109,7 +107,3 @@ func collect() -> void:
 		return
 	_collected = true
 	queue_free()
-
-
-static func _wrap_near(wx: float, cam_x: float) -> float:
-	return cam_x + wrapf(wx - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)

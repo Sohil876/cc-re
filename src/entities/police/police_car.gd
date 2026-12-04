@@ -7,7 +7,6 @@ enum PoliceState {
 	KNOCKED_OFF,
 }
 
-const WORLD_WIDTH: float = 1024.0
 const FALL_SPEED: float = 30.0  # Gap fall speed (1 px every 2nd frame)
 const KNOCK_SPEED: float = 260.0
 
@@ -39,7 +38,7 @@ func setup(
 	slot_index = p_slot_index
 	_tier_y = tier_y_list.duplicate()
 	_stage_query = has_road_cb
-	world_x = fposmod(spawn_wx, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(spawn_wx)
 	road_y = _tier_y[clampi(spawn_tier, 0, _tier_y.size() - 1)]
 	facing = -1 if move_dir < 0 else 1
 	vel_x = float(facing) * drive_speed
@@ -61,7 +60,7 @@ func setup(
 	if sf.has_animation("drive"):
 		sprite.play("drive")
 
-	position = Vector2(_wrap_near(world_x, cam_x), road_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), road_y)
 	reset_physics_interpolation()
 
 
@@ -92,20 +91,17 @@ func step_police(delta: float, cam_x: float, cam_wrapped: bool, despawn_offset: 
 	if _despawned:
 		return false
 
+	world_x = HighwayMath.wrap_x(world_x + vel_x * delta)
 	match state:
 		PoliceState.DRIVING:
-			world_x = fposmod(world_x + vel_x * delta, WORLD_WIDTH)
 			_apply_road_gravity(delta)
 			sprite.flip_h = (facing < 0)
-
 		PoliceState.STUNNED:
-			world_x = fposmod(world_x + vel_x * delta, WORLD_WIDTH)
 			_apply_road_gravity(delta)
-
 		PoliceState.KNOCKED_OFF:
-			world_x = fposmod(world_x + vel_x * delta, WORLD_WIDTH)
+			pass
 
-	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
+	var rel_x: float = HighwayMath.rel_x(world_x, cam_x)
 	if absf(rel_x) > despawn_offset:
 		_despawned = true
 		queue_free()
@@ -155,10 +151,6 @@ func _apply_road_gravity(delta: float) -> void:
 func overlaps_point(other_wx: float, other_center_y: float, half_w: float, half_h: float) -> bool:
 	if _despawned:
 		return false
-	var dx: float = absf(wrapf(world_x - other_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
+	var dx: float = HighwayMath.wrapped_dx(world_x, other_wx)
 	var dy: float = absf((road_y - 8.0) - other_center_y)
 	return dx <= half_w and dy <= half_h
-
-
-static func _wrap_near(wx: float, cam_x: float) -> float:
-	return cam_x + wrapf(wx - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)

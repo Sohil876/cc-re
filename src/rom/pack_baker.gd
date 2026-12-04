@@ -27,37 +27,46 @@ static func remove_dir_recursive(dir_path: String) -> void:
 	DirAccess.remove_absolute(dir_path)
 
 
-static func cleanup_temp_files() -> void:
-	# Remove any orphaned .tmp_* staging folders inside user://packs
-	if DirAccess.dir_exists_absolute(PACKS_ROOT):
-		var pdir := DirAccess.open(PACKS_ROOT)
-		if pdir != null:
-			pdir.include_hidden = true
-			pdir.list_dir_begin()
-			var name := pdir.get_next()
-			while not name.is_empty():
-				if pdir.current_is_dir() and name.begins_with(TMP_PREFIX):
-					remove_dir_recursive("%s/%s" % [PACKS_ROOT, name])
-				name = pdir.get_next()
-			pdir.list_dir_end()
+static func _cleanup_entries(
+	root_dir: String, match_dirs: bool, prefix: String = "", suffix: String = ""
+) -> void:
+	if not DirAccess.dir_exists_absolute(root_dir):
+		return
+	var dir := DirAccess.open(root_dir)
+	if dir == null:
+		return
+	dir.include_hidden = true
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != "..":
+			var is_dir: bool = dir.current_is_dir()
+			if (
+				is_dir == match_dirs
+				and (prefix.is_empty() or entry.begins_with(prefix))
+				and (suffix.is_empty() or entry.ends_with(suffix))
+			):
+				var full := "%s/%s" % [root_dir, entry]
+				if is_dir:
+					remove_dir_recursive(full)
+				else:
+					DirAccess.remove_absolute(full)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
-	# Remove any partial .tmp ROM cache files inside user://roms
-	if DirAccess.dir_exists_absolute(ROMS_CACHE_ROOT):
-		var rdir := DirAccess.open(ROMS_CACHE_ROOT)
-		if rdir != null:
-			rdir.include_hidden = true
-			rdir.list_dir_begin()
-			var rname := rdir.get_next()
-			while not rname.is_empty():
-				if not rdir.current_is_dir() and rname.ends_with(".tmp"):
-					DirAccess.remove_absolute("%s/%s" % [ROMS_CACHE_ROOT, rname])
-				rname = rdir.get_next()
-			rdir.list_dir_end()
+
+static func cleanup_temp_files() -> void:
+	_cleanup_entries(PACKS_ROOT, true, TMP_PREFIX)
+	_cleanup_entries(ROMS_CACHE_ROOT, false, "", ".tmp")
 
 
 static func _r16(prg: PackedByteArray, cpu_base: int, addr: int) -> int:
 	var off: int = addr - cpu_base
 	return prg[off] | (prg[off + 1] << 8)
+
+
+static func _attr_palette_index(attr_byte: int, tile_row: int, tile_col: int) -> int:
+	return (attr_byte >> (((tile_row & 2) << 1) | (tile_col & 2))) & 3
 
 
 static func _decode_stage_rle(
@@ -91,6 +100,106 @@ static func _write_json(path: String, data: Variant) -> Error:
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	return OK
+
+
+static func _emit_progress(cb: Callable, message: String, ratio: float) -> void:
+	if cb.is_valid():
+		cb.call(message, ratio)
+
+
+static func _save_sprite(
+	canvas: ChrDecoder.PixelCanvas,
+	pack_dir: String,
+	rel: String,
+	manifest: Dictionary,
+	key: String,
+	frame_w: int,
+	frame_h: int,
+	frames: int = 1,
+	extra: Dictionary = {}
+) -> void:
+	canvas.save_png("%s/%s" % [pack_dir, rel])
+	var entry: Dictionary = {"path": rel, "frame_size": [frame_w, frame_h], "frames": frames}
+	for k in extra.keys():
+		entry[k] = extra[k]
+	manifest["sprites"][key] = entry
+
+
+static func _read_base_sprite_palettes(
+	prg: PackedByteArray, base_pal_off: int, out_ids: Array, out_rgb: Array[PackedByteArray]
+) -> void:
+	out_ids.clear()
+	out_rgb.clear()
+	for i in range(4):
+		var p_off: int = base_pal_off + 16 + i * 4
+		var ids: Array[int] = [prg[p_off], prg[p_off + 1], prg[p_off + 2], prg[p_off + 3]]
+		out_ids.append(ids)
+		out_rgb.append(ChrDecoder.nes_pal4_rgb(ids))
+
+
+static func _read_bg_sp_palettes(
+	prg: PackedByteArray,
+	pal_off: int,
+	out_bg_rgb: Array[PackedByteArray],
+	out_sp_rgb: Array[PackedByteArray]
+) -> int:
+	var sky: int = prg[pal_off]
+	out_bg_rgb.clear()
+	out_sp_rgb.clear()
+	for i in range(4):
+		var bg_off: int = pal_off + i * 4
+		var sp_off: int = pal_off + 16 + i * 4
+		out_bg_rgb.append(
+			ChrDecoder.nes_pal4_rgb([sky, prg[bg_off + 1], prg[bg_off + 2], prg[bg_off + 3]])
+		)
+		out_sp_rgb.append(
+			ChrDecoder.nes_pal4_rgb([sky, prg[sp_off + 1], prg[sp_off + 2], prg[sp_off + 3]])
+		)
+	return sky
+
+
+static func _draw_oam_list(
+	canvas: ChrDecoder.PixelCanvas,
+	prg: PackedByteArray,
+	chr_rom: PackedByteArray,
+	bank: int,
+	start_off: int,
+	sp_rgb: Array[PackedByteArray]
+) -> void:
+	var p: int = start_off
+	while prg[p] != 0xFF:
+		var sy: int = prg[p]
+		var tid: int = prg[p + 1]
+		var attr: int = prg[p + 2]
+		var sx: int = prg[p + 3]
+		canvas.draw_tile(
+			chr_rom,
+			bank,
+			0,
+			tid,
+			sx,
+			sy + 1,
+			sp_rgb[attr & 3],
+			(attr & 0x40) != 0,
+			(attr & 0x80) != 0
+		)
+		p += 4
+
+
+static func _sync_rom_cache(verified: Dictionary, sha256: String, cache_rom_locally: bool) -> void:
+	var cached_rom_path: String = "%s/%s.nes" % [ROMS_CACHE_ROOT, sha256]
+	if cache_rom_locally and verified.has("raw_ines"):
+		DirAccess.make_dir_recursive_absolute(ROMS_CACHE_ROOT)
+		var tmp_rom: String = cached_rom_path + ".tmp"
+		var rf := FileAccess.open(tmp_rom, FileAccess.WRITE)
+		if rf != null:
+			rf.store_buffer(verified["raw_ines"])
+			rf.close()
+			if FileAccess.file_exists(cached_rom_path):
+				DirAccess.remove_absolute(cached_rom_path)
+			DirAccess.rename_absolute(tmp_rom, cached_rom_path)
+	elif FileAccess.file_exists(cached_rom_path):
+		DirAccess.remove_absolute(cached_rom_path)
 
 
 static func bake_from_verified(
@@ -129,26 +238,31 @@ static func bake_from_verified(
 	}
 	var palettes_out: Dictionary = {}
 
-	# Atomic ROM cache write (or clean removal if caching is disabled)
-	var cached_rom_path: String = "%s/%s.nes" % [ROMS_CACHE_ROOT, sha256]
-	if cache_rom_locally and verified.has("raw_ines"):
-		DirAccess.make_dir_recursive_absolute(ROMS_CACHE_ROOT)
-		var tmp_rom: String = cached_rom_path + ".tmp"
-		var rf := FileAccess.open(tmp_rom, FileAccess.WRITE)
-		if rf != null:
-			rf.store_buffer(verified["raw_ines"])
-			rf.close()
-			if FileAccess.file_exists(cached_rom_path):
-				DirAccess.remove_absolute(cached_rom_path)
-			DirAccess.rename_absolute(tmp_rom, cached_rom_path)
-	elif FileAccess.file_exists(cached_rom_path):
-		DirAccess.remove_absolute(cached_rom_path)
+	_sync_rom_cache(verified, sha256, cache_rom_locally)
+
+	var base_pal_off: int = RomVerifier.parse_hex(addrs["base_palette"]) - cpu_base
+	var sp_pals_ids: Array = []
+	var sp_pals_rgb: Array[PackedByteArray] = []
+	_read_base_sprite_palettes(prg, base_pal_off, sp_pals_ids, sp_pals_rgb)
 
 	_emit_progress(progress_cb, "Baking stage backdrops & road tiles...", 0.10)
-	_bake_stages(prg, chr_rom, cpu_base, profile, addrs, tmp_dir, palettes_out, manifest)
+	_bake_stages(
+		prg, chr_rom, cpu_base, profile, addrs, sp_pals_ids, tmp_dir, palettes_out, manifest
+	)
 
 	_emit_progress(progress_cb, "Baking sprites, fonts & UI screens...", 0.30)
-	_bake_sprites_and_ui(prg, chr_rom, cpu_base, profile, addrs, tmp_dir, palettes_out, manifest)
+	_bake_sprites_and_ui(
+		prg,
+		chr_rom,
+		cpu_base,
+		profile,
+		addrs,
+		sp_pals_ids,
+		sp_pals_rgb,
+		tmp_dir,
+		palettes_out,
+		manifest
+	)
 
 	_emit_progress(progress_cb, "Extracting 16 highway layouts...", 0.45)
 	var layout_err: Error = _bake_road_layouts(prg, cpu_base, addrs, tmp_dir)
@@ -180,17 +294,13 @@ static func bake_from_verified(
 	return {"ok": true, "pack_id": pack_id, "pack_dir": final_dir, "manifest": manifest}
 
 
-static func _emit_progress(cb: Callable, message: String, ratio: float) -> void:
-	if cb.is_valid():
-		cb.call(message, ratio)
-
-
 static func _bake_stages(
 	prg: PackedByteArray,
 	chr_rom: PackedByteArray,
 	cpu_base: int,
 	profile: Dictionary,
 	addrs: Dictionary,
+	sp_pals_ids: Array,
 	pack_dir: String,
 	palettes_out: Dictionary,
 	manifest: Dictionary
@@ -201,19 +311,13 @@ static func _bake_stages(
 	var stage_pals_off: int = RomVerifier.parse_hex(addrs["stage_palettes"]) - cpu_base
 	var nt_ptrs_addr: int = RomVerifier.parse_hex(addrs["stage_nt_ptrs"])
 	var lut_addr: int = RomVerifier.parse_hex(addrs["stage_rle_lut"])
-	var base_pal_off: int = RomVerifier.parse_hex(addrs["base_palette"]) - cpu_base
 
 	var sp_defaults: Dictionary = {}
 	for i in range(4):
-		var nes_ids: Array[int] = [
-			prg[base_pal_off + 16 + i * 4],
-			prg[base_pal_off + 17 + i * 4],
-			prg[base_pal_off + 18 + i * 4],
-			prg[base_pal_off + 19 + i * 4],
-		]
+		var nes_ids: Array = sp_pals_ids[i]
 		var hexes: Array[String] = []
 		for c in nes_ids:
-			hexes.append(ChrDecoder.nes_color_hex(c))
+			hexes.append(ChrDecoder.nes_color_hex(int(c)))
 		sp_defaults["sp%d" % i] = {"nes": nes_ids, "hex": hexes}
 	palettes_out["gameplay_sprites_default"] = sp_defaults
 	palettes_out["stages"] = {}
@@ -271,7 +375,9 @@ static func _bake_stages(
 			var sun_pals_rgb: Array[PackedByteArray] = []
 			for ids_arr in bg_pals_ids:
 				sun_pals_rgb.append(
-					ChrDecoder.nes_pal4_rgb([sunset_sky, ids_arr[1], ids_arr[2], ids_arr[3]])
+					ChrDecoder.nes_pal4_rgb(
+						[sunset_sky, int(ids_arr[1]), int(ids_arr[2]), int(ids_arr[3])]
+					)
 				)
 			var sun_rel := "stages/%s/bg_skyline_sunset.png" % slug
 			_render_stage_bg(
@@ -307,8 +413,7 @@ static func _render_stage_bg(
 				var tid: int = nt[tidx] if tidx < nt_len else 0x3F
 				var aidx: int = 768 + attr_row + (tx >> 2)
 				var ab: int = nt[aidx] if aidx < nt_len else 0
-				var shift: int = ((abs_r & 2) << 1) | (tx & 2)
-				var pi: int = (ab >> shift) & 3
+				var pi: int = _attr_palette_index(ab, abs_r, tx)
 				c.draw_tile(
 					chr_rom,
 					bank,
@@ -330,27 +435,35 @@ static func _bake_sprites_and_ui(
 	cpu_base: int,
 	profile: Dictionary,
 	addrs: Dictionary,
+	sp_pals_ids: Array,
+	sp_pals_rgb: Array[PackedByteArray],
 	pack_dir: String,
 	palettes_out: Dictionary,
 	manifest: Dictionary
 ) -> void:
-	var base_pal_off: int = RomVerifier.parse_hex(addrs["base_palette"]) - cpu_base
-	var sp_pals_ids: Array = []
-	var sp_pals_rgb: Array[PackedByteArray] = []
-	for i in range(4):
-		var ids: Array[int] = [
-			prg[base_pal_off + 16 + i * 4],
-			prg[base_pal_off + 17 + i * 4],
-			prg[base_pal_off + 18 + i * 4],
-			prg[base_pal_off + 19 + i * 4],
-		]
-		sp_pals_ids.append(ids)
-		sp_pals_rgb.append(ChrDecoder.nes_pal4_rgb(ids))
+	_bake_character_sprites(
+		prg, chr_rom, cpu_base, profile, addrs, sp_pals_ids, sp_pals_rgb, pack_dir, manifest
+	)
+	_bake_object_and_hud_sprites(prg, chr_rom, cpu_base, addrs, sp_pals_rgb, pack_dir, manifest)
+	_bake_title_screen(prg, chr_rom, cpu_base, addrs, pack_dir, palettes_out, manifest)
+	_bake_clear_cards(prg, chr_rom, cpu_base, profile, addrs, pack_dir, manifest)
 
+
+static func _bake_character_sprites(
+	prg: PackedByteArray,
+	chr_rom: PackedByteArray,
+	cpu_base: int,
+	profile: Dictionary,
+	addrs: Dictionary,
+	sp_pals_ids: Array,
+	sp_pals_rgb: Array[PackedByteArray],
+	pack_dir: String,
+	manifest: Dictionary
+) -> void:
 	# 6-tile metasprite offsets (reverse loop m=5..0)
 	var offs_base: int = RomVerifier.parse_hex(addrs["player_offsets"]) - cpu_base
-	var offs_x: PackedInt32Array = PackedInt32Array()
-	var offs_y: PackedInt32Array = PackedInt32Array()
+	var offs_x := PackedInt32Array()
+	var offs_y := PackedInt32Array()
 	for m in range(5, -1, -1):
 		var dy: int = prg[offs_base + m * 2]
 		var dx: int = prg[offs_base + m * 2 + 1]
@@ -370,8 +483,7 @@ static func _bake_sprites_and_ui(
 		var flist: Array = player_strips[sname]
 		var strip := ChrDecoder.PixelCanvas.new(flist.size() * 24, 16)
 		for i in range(flist.size()):
-			var f: int = int(flist[i])
-			var eoff: int = pf_base + f * 8
+			var eoff: int = pf_base + int(flist[i]) * 8
 			var attr: int = prg[eoff]
 			var hflip: bool = (attr & 0x40) != 0
 			var pal: PackedByteArray = sp_pals_rgb[attr & 3]
@@ -386,11 +498,16 @@ static func _bake_sprites_and_ui(
 					pal,
 					hflip
 				)
-		var rel := "sprites/player/%s.png" % sname
-		strip.save_png("%s/%s" % [pack_dir, rel])
-		manifest["sprites"]["player/%s" % sname] = {
-			"path": rel, "frame_size": [24, 16], "frames": flist.size()
-		}
+		_save_sprite(
+			strip,
+			pack_dir,
+			"sprites/player/%s.png" % sname,
+			manifest,
+			"player/%s" % sname,
+			24,
+			16,
+			flist.size()
+		)
 
 	# All 5 stage Police Car variants
 	var pol_base: int = RomVerifier.parse_hex(addrs["police_frames"]) - cpu_base
@@ -401,18 +518,15 @@ static func _bake_sprites_and_ui(
 		var sp1_ov: int = RomVerifier.parse_hex(pspec["sp1_override"])
 		var local_pals: Array[PackedByteArray] = sp_pals_rgb.duplicate()
 		if sp1_ov >= 0:
-			var ov_ids: Array[int] = [
-				sp_pals_ids[1][0], sp1_ov, sp_pals_ids[1][2], sp_pals_ids[1][3]
-			]
-			local_pals[1] = ChrDecoder.nes_pal4_rgb(ov_ids)
+			var sp1: Array = sp_pals_ids[1]
+			local_pals[1] = ChrDecoder.nes_pal4_rgb([int(sp1[0]), sp1_ov, int(sp1[2]), int(sp1[3])])
 
 		for pair in [["drive", [0, 2, 4, 6]], ["spin", [8, 9, 10, 11, 12, 13, 14, 15]]]:
 			var suffix: String = pair[0]
 			var flist: Array = pair[1]
 			var strip := ChrDecoder.PixelCanvas.new(flist.size() * 24, 16)
 			for i in range(flist.size()):
-				var f: int = int(flist[i])
-				var eoff: int = pol_base + f * 8
+				var eoff: int = pol_base + int(flist[i]) * 8
 				var attr_top: int = prg[eoff]
 				var attr_bot: int = prg[eoff + 7]
 				for ti in range(6):
@@ -428,14 +542,29 @@ static func _bake_sprites_and_ui(
 						local_pals[attr & 3],
 						(attr & 0x40) != 0
 					)
-			var rel := "sprites/enemies/%s_%s.png" % [pname, suffix]
-			strip.save_png("%s/%s" % [pack_dir, rel])
-			manifest["sprites"]["enemies/%s_%s" % [pname, suffix]] = {
-				"path": rel, "frame_size": [24, 16], "frames": flist.size()
-			}
+			_save_sprite(
+				strip,
+				pack_dir,
+				"sprites/enemies/%s_%s.png" % [pname, suffix],
+				manifest,
+				"enemies/%s_%s" % [pname, suffix],
+				24,
+				16,
+				flist.size()
+			)
 		for sl in pspec["stages"]:
 			manifest["stages"][String(sl)]["police_variant"] = pname
 
+
+static func _bake_object_and_hud_sprites(
+	prg: PackedByteArray,
+	chr_rom: PackedByteArray,
+	cpu_base: int,
+	addrs: Dictionary,
+	sp_pals_rgb: Array[PackedByteArray],
+	pack_dir: String,
+	manifest: Dictionary
+) -> void:
 	# 2x2 Objects (cats, balloons, stage secrets) from their true CHR banks
 	var obj_base: int = RomVerifier.parse_hex(addrs["objects_2x2"]) - cpu_base
 	var obj_xy: Array = [[0, 8], [8, 8], [0, 0], [8, 0]]
@@ -452,10 +581,9 @@ static func _bake_sprites_and_ui(
 	]
 	for spec in obj_specs:
 		var key: String = spec[0]
-		var idx: int = spec[1]
-		var bank: int = spec[2]
+		var eoff: int = obj_base + int(spec[1]) * 8
+		var bank: int = int(spec[2])
 		var c := ChrDecoder.PixelCanvas.new(16, 16)
-		var eoff: int = obj_base + idx * 8
 		for ti in range(4):
 			var tid: int = prg[eoff + ti * 2]
 			var attr: int = prg[eoff + ti * 2 + 1]
@@ -471,9 +599,7 @@ static func _bake_sprites_and_ui(
 				sp_pals_rgb[attr & 3],
 				(attr & 0x40) != 0
 			)
-		var rel := "sprites/%s.png" % key
-		c.save_png("%s/%s" % [pack_dir, rel])
-		manifest["sprites"][key] = {"path": rel, "frame_size": [16, 16], "frames": 1}
+		_save_sprite(c, pack_dir, "sprites/%s.png" % key, manifest, key, 16, 16)
 
 	# Single-tile gameplay sprites
 	for s_item in [
@@ -482,20 +608,18 @@ static func _bake_sprites_and_ui(
 		["objects/spike_rising", 0x1B, 3],
 		["objects/fx_explosion", 0x1A, 0],
 	]:
+		var key: String = String(s_item[0])
 		var c := ChrDecoder.PixelCanvas.new(8, 8)
 		c.draw_tile(chr_rom, 0, 0, int(s_item[1]), 0, 0, sp_pals_rgb[int(s_item[2])])
-		var rel := "sprites/%s.png" % String(s_item[0])
-		c.save_png("%s/%s" % [pack_dir, rel])
-		manifest["sprites"][String(s_item[0])] = {"path": rel, "frame_size": [8, 8], "frames": 1}
+		_save_sprite(c, pack_dir, "sprites/%s.png" % key, manifest, key, 8, 8)
 
 	# Full road spike (8x16)
 	var sp_full := ChrDecoder.PixelCanvas.new(8, 16)
 	sp_full.draw_tile(chr_rom, 0, 0, 0x1B, 0, 0, sp_pals_rgb[3])
 	sp_full.draw_tile(chr_rom, 0, 0, 0x1C, 0, 8, sp_pals_rgb[3])
-	sp_full.save_png("%s/sprites/objects/spike_full.png" % pack_dir)
-	manifest["sprites"]["objects/spike_full"] = {
-		"path": "sprites/objects/spike_full.png", "frame_size": [8, 16], "frames": 1
-	}
+	_save_sprite(
+		sp_full, pack_dir, "sprites/objects/spike_full.png", manifest, "objects/spike_full", 8, 16
+	)
 
 	# Score popups (6 x 16x8)
 	var score_tiles: Array[int] = [0x2C, 0x2D, 0x2E, 0x2F, 0x18, 0x19]
@@ -503,22 +627,23 @@ static func _bake_sprites_and_ui(
 	for i in range(score_tiles.size()):
 		sc.draw_tile(chr_rom, 0, 0, score_tiles[i], i * 16, 0, sp_pals_rgb[3])
 		sc.draw_tile(chr_rom, 0, 0, 0x0F, i * 16 + 8, 0, sp_pals_rgb[3])
-	sc.save_png("%s/sprites/ui/score_popups.png" % pack_dir)
-	manifest["sprites"]["ui/score_popups"] = {
-		"path": "sprites/ui/score_popups.png",
-		"frame_size": [16, 8],
-		"frames": 6,
-		"labels": ["1000", "2000", "3000", "4000", "5000", "9900"],
-	}
+	_save_sprite(
+		sc,
+		pack_dir,
+		"sprites/ui/score_popups.png",
+		manifest,
+		"ui/score_popups",
+		16,
+		8,
+		6,
+		{"labels": ["1000", "2000", "3000", "4000", "5000", "9900"]}
+	)
 
 	# PAUSE banner (40x8)
 	var pau := ChrDecoder.PixelCanvas.new(40, 8)
 	for i in range(5):
 		pau.draw_tile(chr_rom, 0, 0, 0xB7 + i, i * 8, 0, sp_pals_rgb[0])
-	pau.save_png("%s/sprites/ui/pause_banner.png" % pack_dir)
-	manifest["sprites"]["ui/pause_banner"] = {
-		"path": "sprites/ui/pause_banner.png", "frame_size": [40, 8], "frames": 1
-	}
+	_save_sprite(pau, pack_dir, "sprites/ui/pause_banner.png", manifest, "ui/pause_banner", 40, 8)
 
 	# Crisp white HUD Bitmap Font (index 3 only for Bank 0 glyphs so '7' has zero stray pixel)
 	var pure_white := PackedByteArray([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255])
@@ -557,45 +682,30 @@ static func _bake_sprites_and_ui(
 		"path": "sprites/ui/font_gameplay_8x8.png",
 		"tile_size": [8, 8],
 		"cols": 16,
-		"glyphs": glyph_order
+		"glyphs": glyph_order,
 	}
 
 	# HUD Life Icon ($5F in Bank 0 PT1)
 	var life_rgb := ChrDecoder.nes_pal4_rgb([0x0F, 0x16, 0x0F, 0x20])
 	var life := ChrDecoder.PixelCanvas.new(8, 8)
 	life.draw_tile(chr_rom, 0, 1, 0x5F, 0, 0, life_rgb)
-	life.save_png("%s/sprites/ui/hud_life_icon.png" % pack_dir)
-	manifest["sprites"]["ui/hud_life_icon"] = {
-		"path": "sprites/ui/hud_life_icon.png", "frame_size": [8, 8], "frames": 1
-	}
+	_save_sprite(life, pack_dir, "sprites/ui/hud_life_icon.png", manifest, "ui/hud_life_icon", 8, 8)
 
-	# Title Screen (Bank 3): BG + cursor + transparent 1P/2P driver overlays
+
+static func _bake_title_screen(
+	prg: PackedByteArray,
+	chr_rom: PackedByteArray,
+	cpu_base: int,
+	addrs: Dictionary,
+	pack_dir: String,
+	palettes_out: Dictionary,
+	manifest: Dictionary
+) -> void:
 	var tbank: int = int(addrs["title_bank"])
 	var tpal_off: int = RomVerifier.parse_hex(addrs["title_palette"]) - cpu_base
 	var t_bg_rgb: Array[PackedByteArray] = []
 	var t_sp_rgb: Array[PackedByteArray] = []
-	var t_sky: int = prg[tpal_off]
-	for i in range(4):
-		t_bg_rgb.append(
-			ChrDecoder.nes_pal4_rgb(
-				[
-					t_sky,
-					prg[tpal_off + i * 4 + 1],
-					prg[tpal_off + i * 4 + 2],
-					prg[tpal_off + i * 4 + 3]
-				]
-			)
-		)
-		t_sp_rgb.append(
-			ChrDecoder.nes_pal4_rgb(
-				[
-					t_sky,
-					prg[tpal_off + 16 + i * 4 + 1],
-					prg[tpal_off + 16 + i * 4 + 2],
-					prg[tpal_off + 16 + i * 4 + 3]
-				]
-			)
-		)
+	var t_sky: int = _read_bg_sp_palettes(prg, tpal_off, t_bg_rgb, t_sp_rgb)
 
 	palettes_out["title_screen"] = {
 		"sky_nes": t_sky,
@@ -607,7 +717,7 @@ static func _bake_sprites_and_ui(
 	for ty in range(30):
 		for tx in range(32):
 			var ab: int = prg[tnt_off + 960 + (ty >> 2) * 8 + (tx >> 2)]
-			var pi: int = (ab >> (((ty & 2) << 1) | (tx & 2))) & 3
+			var pi: int = _attr_palette_index(ab, ty, tx)
 			tbg.draw_tile(
 				chr_rom,
 				tbank,
@@ -626,7 +736,7 @@ static func _bake_sprites_and_ui(
 	}
 
 	var cur_ab: int = prg[tnt_off + 960 + (18 >> 2) * 8 + (10 >> 2)]
-	var cur_pi: int = (cur_ab >> (((18 & 2) << 1) | (10 & 2))) & 3
+	var cur_pi: int = _attr_palette_index(cur_ab, 18, 10)
 	var tcur := ChrDecoder.PixelCanvas.new(8, 8)
 	tcur.draw_tile(
 		chr_rom, tbank, 1, RomVerifier.parse_hex(addrs["title_cursor_tile"]), 0, 0, t_bg_rgb[cur_pi]
@@ -636,34 +746,31 @@ static func _bake_sprites_and_ui(
 
 	for dpair in [["1p", addrs["title_driver_1p"]], ["2p", addrs["title_driver_2p"]]]:
 		var full := ChrDecoder.PixelCanvas.new(256, 240)
-		var p: int = RomVerifier.parse_hex(dpair[1]) - cpu_base
-		while prg[p] != 0xFF:
-			var sy: int = prg[p]
-			var tid: int = prg[p + 1]
-			var attr: int = prg[p + 2]
-			var sx: int = prg[p + 3]
-			full.draw_tile(
-				chr_rom,
-				tbank,
-				0,
-				tid,
-				sx,
-				sy + 1,
-				t_sp_rgb[attr & 3],
-				(attr & 0x40) != 0,
-				(attr & 0x80) != 0
-			)
-			p += 4
+		_draw_oam_list(
+			full, prg, chr_rom, tbank, RomVerifier.parse_hex(dpair[1]) - cpu_base, t_sp_rgb
+		)
 		var bbox := full.non_transparent_bbox()
-		var rel := "ui/title_driver_%s.png" % String(dpair[0])
+		var suffix: String = String(dpair[0])
+		var rel := "ui/title_driver_%s.png" % suffix
 		full.crop(bbox).save_png("%s/%s" % [pack_dir, rel])
-		manifest["ui"]["title_driver_%s" % String(dpair[0])] = {
+		manifest["ui"]["title_driver_%s" % suffix] = {
 			"path": rel,
 			"size": [bbox.size.x, bbox.size.y],
-			"anchor": [bbox.position.x, bbox.position.y]
+			"anchor": [bbox.position.x, bbox.position.y],
 		}
 
-	# 4 Stage Clear cards (Bank 2) + bonus balloon
+
+static func _bake_clear_cards(
+	prg: PackedByteArray,
+	chr_rom: PackedByteArray,
+	cpu_base: int,
+	profile: Dictionary,
+	addrs: Dictionary,
+	pack_dir: String,
+	manifest: Dictionary
+) -> void:
+	var bonus_bank: int = int(addrs["bonus_bank"])
+
 	for card in profile["clear_cards"]:
 		var cname: String = String(card["name"])
 		var pal_off: int = RomVerifier.parse_hex(card["pal_addr"]) - cpu_base
@@ -673,30 +780,9 @@ static func _bake_sprites_and_ui(
 		var start_row: int = int(card["start_row"])
 		var nrows: int = int(card["rows"])
 
-		var c_sky: int = prg[pal_off]
 		var c_bg_rgb: Array[PackedByteArray] = []
 		var c_sp_rgb: Array[PackedByteArray] = []
-		for i in range(4):
-			c_bg_rgb.append(
-				ChrDecoder.nes_pal4_rgb(
-					[
-						c_sky,
-						prg[pal_off + i * 4 + 1],
-						prg[pal_off + i * 4 + 2],
-						prg[pal_off + i * 4 + 3]
-					]
-				)
-			)
-			c_sp_rgb.append(
-				ChrDecoder.nes_pal4_rgb(
-					[
-						c_sky,
-						prg[pal_off + 16 + i * 4 + 1],
-						prg[pal_off + 16 + i * 4 + 2],
-						prg[pal_off + 16 + i * 4 + 3]
-					]
-				)
-			)
+		_read_bg_sp_palettes(prg, pal_off, c_bg_rgb, c_sp_rgb)
 
 		var full := ChrDecoder.PixelCanvas.new(256, 240)
 		for ry in range(nrows):
@@ -704,7 +790,7 @@ static func _bake_sprites_and_ui(
 			for rx in range(8):
 				var abs_c: int = 4 + rx
 				var ab: int = prg[attr_off + (abs_r >> 2) * 8 + (abs_c >> 2)]
-				var pi: int = (ab >> (((abs_r & 2) << 1) | (abs_c & 2))) & 3
+				var pi: int = _attr_palette_index(ab, abs_r, abs_c)
 				full.draw_tile(
 					chr_rom,
 					bonus_bank,
@@ -717,24 +803,7 @@ static func _bake_sprites_and_ui(
 					false,
 					false
 				)
-		var p: int = spr_off
-		while prg[p] != 0xFF:
-			var sy: int = prg[p]
-			var tid: int = prg[p + 1]
-			var attr: int = prg[p + 2]
-			var sx: int = prg[p + 3]
-			full.draw_tile(
-				chr_rom,
-				bonus_bank,
-				0,
-				tid,
-				sx,
-				sy + 1,
-				c_sp_rgb[attr & 3],
-				(attr & 0x40) != 0,
-				(attr & 0x80) != 0
-			)
-			p += 4
+		_draw_oam_list(full, prg, chr_rom, bonus_bank, spr_off, c_sp_rgb)
 		var bbox := full.non_transparent_bbox()
 		var rel := "ui/%s.png" % cname
 		full.crop(bbox).save_png("%s/%s" % [pack_dir, rel])

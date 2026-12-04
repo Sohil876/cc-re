@@ -1,7 +1,6 @@
 class_name OilCan
 extends Node2D
 
-const WORLD_WIDTH: float = 1024.0
 const HORIZ_SPEED: float = 230.0
 const DIAG_EXTRA_X: float = 85.0
 const DIAG_FALL_SPEED: float = 90.0
@@ -34,7 +33,7 @@ func launch(
 	tier_y_list: Array[float],
 	has_road_cb: Callable
 ) -> void:
-	world_x = fposmod(start_world_x, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(start_world_x)
 	_tier_y = tier_y_list.duplicate()
 	_stage_query = has_road_cb
 	if air_mode == 2:
@@ -51,7 +50,7 @@ func launch(
 		vel_y = 0.0
 	_age = 0.0
 	_consumed = false
-	position = Vector2(_wrap_near(world_x, cam_x), start_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), start_y)
 	reset_physics_interpolation()
 
 
@@ -66,9 +65,9 @@ func step_projectile(
 		return false
 
 	var prev_y: float = position.y
-	world_x = fposmod(world_x + vel_x * delta, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(world_x + vel_x * delta)
 	var next_y: float = prev_y + vel_y * delta
-	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
+	var rel_x: float = HighwayMath.rel_x(world_x, cam_x)
 
 	if absf(rel_x) > half_view_w + 24.0 or next_y >= floor_y:
 		consume()
@@ -96,7 +95,3 @@ func consume() -> void:
 		return
 	_consumed = true
 	queue_free()
-
-
-static func _wrap_near(wx: float, cam_x: float) -> float:
-	return cam_x + wrapf(wx - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)

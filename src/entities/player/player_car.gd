@@ -14,7 +14,7 @@ enum MoveState {
 	FALLING,
 }
 
-const WORLD_WIDTH: float = 1024.0
+const WORLD_WIDTH: float = HighwayMath.WORLD_WIDTH
 const CAR_HEIGHT: float = 16.0
 const ROAD_THICKNESS: float = 8.0
 const HOLD_EXTEND_MIN_TIME: float = 0.165

@@ -8,7 +8,6 @@ enum SpikeState {
 	FULL,
 }
 
-const WORLD_WIDTH: float = 1024.0
 const RISING_DURATION: float = 0.533
 
 @onready var sprite: Sprite2D = $Sprite
@@ -32,7 +31,7 @@ func _ready() -> void:
 
 
 func setup(wx: float, spawn_tier: int, tier_y: float, cam_x: float) -> void:
-	world_x = fposmod(wx, WORLD_WIDTH)
+	world_x = HighwayMath.wrap_x(wx)
 	tier = spawn_tier
 	road_y = tier_y
 	state = SpikeState.RISING
@@ -42,7 +41,7 @@ func setup(wx: float, spawn_tier: int, tier_y: float, cam_x: float) -> void:
 	sprite.texture = _tex_rising
 	sprite.position = Vector2(0.0, -4.0)
 	sprite.visible = true
-	position = Vector2(_wrap_near(world_x, cam_x), road_y)
+	position = Vector2(HighwayMath.wrap_near(world_x, cam_x), road_y)
 	reset_physics_interpolation()
 
 
@@ -62,12 +61,12 @@ func step_spike(
 		sprite.position = Vector2(0.0, -8.0)
 
 	if not _jumped_tracked and player_airborne:
-		var dx_p: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
+		var dx_p: float = HighwayMath.wrapped_dx(world_x, player_wx)
 		if dx_p <= 10.0 and player_y < road_y - 10.0 and player_y >= road_y - 46.0:
 			_jumped_tracked = true
 			jumped_over.emit(self)
 
-	var rel_x: float = wrapf(world_x - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
+	var rel_x: float = HighwayMath.rel_x(world_x, cam_x)
 	if absf(rel_x) > despawn_offset:
 		queue_free()
 		return false
@@ -81,9 +80,5 @@ func step_spike(
 func overlaps_player(player_wx: float, player_y: float) -> bool:
 	if state != SpikeState.FULL:
 		return false
-	var dx: float = absf(wrapf(world_x - player_wx, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5))
+	var dx: float = HighwayMath.wrapped_dx(world_x, player_wx)
 	return dx <= 9.0 and player_y >= road_y - 9.0 and player_y <= road_y + 4.0
-
-
-static func _wrap_near(wx: float, cam_x: float) -> float:
-	return cam_x + wrapf(wx - cam_x, -WORLD_WIDTH * 0.5, WORLD_WIDTH * 0.5)
