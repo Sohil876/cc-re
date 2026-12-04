@@ -13,6 +13,7 @@ config_version=5
 config/name="CC-RE"
 config/version="1.0.0"
 run/main_scene="res://src/main/main.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 config/icon="uid://3ifrsrtnwdbr"

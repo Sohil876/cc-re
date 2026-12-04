@@ -47,9 +47,15 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _done or _elapsed < _allow_skip_after:
 		return
-	if event is InputEventScreenTouch and event.pressed:
-		_finish()
-	elif event is InputEventKey and event.pressed and not event.echo:
+	if (
+		(event is InputEventScreenTouch and event.pressed)
+		or (
+			event is InputEventMouseButton
+			and event.pressed
+			and event.button_index == MOUSE_BUTTON_LEFT
+		)
+		or (event is InputEventKey and event.pressed and not event.echo)
+	):
 		_finish()
 
 

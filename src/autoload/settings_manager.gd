@@ -83,3 +83,22 @@ func apply_safe_area_margins(margin_node: MarginContainer, base_padding: int = 8
 	margin_node.add_theme_constant_override("margin_top", top_pad)
 	margin_node.add_theme_constant_override("margin_right", right_pad)
 	margin_node.add_theme_constant_override("margin_bottom", bottom_pad)
+
+
+func bind_safe_area(margin_node: MarginContainer, base_padding: int = 8) -> void:
+	if not is_instance_valid(margin_node):
+		return
+	var vp := margin_node.get_viewport()
+	if vp == null:
+		return
+	apply_safe_area_margins(margin_node, base_padding)
+	var on_resize := func() -> void:
+		if is_instance_valid(margin_node):
+			apply_safe_area_margins(margin_node, base_padding)
+	vp.size_changed.connect(on_resize)
+	margin_node.tree_exiting.connect(
+		func() -> void:
+			if is_instance_valid(vp) and vp.size_changed.is_connected(on_resize):
+				vp.size_changed.disconnect(on_resize),
+		CONNECT_ONE_SHOT
+	)

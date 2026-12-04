@@ -396,13 +396,8 @@ static func bake_track_to_wav(
 
 	var total_samples: int = frames * SAMPLES_PER_FRAME
 	var pcm := PackedByteArray()
-	pcm.resize(total_samples * 2)
-	var write_pos: int = 0
 	for chunk in frame_chunks:
-		var clen: int = chunk.size()
-		for j in range(clen):
-			pcm[write_pos + j] = chunk[j]
-		write_pos += clen
+		pcm.append_array(chunk)
 
 	DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())
 	var wav := AudioStreamWAV.new()

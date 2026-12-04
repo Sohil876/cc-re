@@ -20,12 +20,11 @@ const VOL_BUTTON_STEP: float = 0.10
 var zoom_val: BitmapText = $SafeMargin/Center/Panel/Pad/Box/ZoomRow/ZoomButton/Center/ZoomVal
 @onready var back_btn: Button = $SafeMargin/Center/Panel/Pad/Box/BackButton
 
+var _volume_dirty: bool = false
+
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 8)
 
 	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
 	for btn in [bgm_down, bgm_up, sfx_down, sfx_up]:
@@ -44,7 +43,7 @@ func _ready() -> void:
 		func() -> void: _set_bgm(SettingsManager.bgm_volume + VOL_BUTTON_STEP, true)
 	)
 	bgm_bar.value_changed.connect(func(v: float) -> void: _set_bgm(v, false))
-	bgm_bar.interaction_ended.connect(func() -> void: AudioManager.play_sfx("sfx/ui_tick"))
+	bgm_bar.interaction_ended.connect(_on_volume_drag_ended)
 
 	sfx_down.pressed.connect(
 		func() -> void: _set_sfx(SettingsManager.sfx_volume - VOL_BUTTON_STEP, true)
@@ -53,16 +52,16 @@ func _ready() -> void:
 		func() -> void: _set_sfx(SettingsManager.sfx_volume + VOL_BUTTON_STEP, true)
 	)
 	sfx_bar.value_changed.connect(func(v: float) -> void: _set_sfx(v, false))
-	sfx_bar.interaction_ended.connect(func() -> void: AudioManager.play_sfx("sfx/ui_tick"))
+	sfx_bar.interaction_ended.connect(_on_volume_drag_ended)
 
 	zoom_btn.pressed.connect(_on_zoom_pressed)
-	back_btn.pressed.connect(_close)
+	back_btn.pressed.connect(close)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		_close()
+		close()
 
 
 func _sync_ui() -> void:
@@ -73,34 +72,51 @@ func _sync_ui() -> void:
 	zoom_val.text = SettingsManager.get_camera_zoom_label()
 
 
-func _set_bgm(val: float, play_tick: bool) -> void:
+func _set_bgm(val: float, commit_now: bool) -> void:
 	SettingsManager.bgm_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
 	AudioManager.apply_volumes()
-	SettingsManager.save_settings()
 	_sync_ui()
-	if play_tick:
+	if commit_now:
+		_volume_dirty = false
+		SettingsManager.save_settings()
 		AudioManager.play_sfx("sfx/ui_tick")
+	else:
+		_volume_dirty = true
 
 
-func _set_sfx(val: float, play_tick: bool) -> void:
+func _set_sfx(val: float, commit_now: bool) -> void:
 	SettingsManager.sfx_volume = clampf(roundf(val * 20.0) / 20.0, 0.0, 1.0)
 	AudioManager.apply_volumes()
-	SettingsManager.save_settings()
 	_sync_ui()
-	if play_tick:
+	if commit_now:
+		_volume_dirty = false
+		SettingsManager.save_settings()
 		AudioManager.play_sfx("sfx/ui_tick")
+	else:
+		_volume_dirty = true
+
+
+func _on_volume_drag_ended() -> void:
+	if _volume_dirty:
+		_volume_dirty = false
+		SettingsManager.save_settings()
+	AudioManager.play_sfx("sfx/ui_tick")
 
 
 func _on_zoom_pressed() -> void:
 	SettingsManager.camera_zoom_mode = (
 		(SettingsManager.camera_zoom_mode + 1) % SettingsManager.ZOOM_FACTORS.size()
 	)
+	_volume_dirty = false
 	SettingsManager.save_settings()
 	AudioManager.play_sfx("sfx/ui_tick")
 	_sync_ui()
 
 
-func _close() -> void:
+func close() -> void:
+	if _volume_dirty:
+		_volume_dirty = false
+		SettingsManager.save_settings()
 	AudioManager.play_sfx("sfx/ui_tick")
 	closed.emit()
 	queue_free()

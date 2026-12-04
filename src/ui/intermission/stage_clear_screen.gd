@@ -33,10 +33,7 @@ var _done: bool = false
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 10)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 10)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 10)
 
 	var filter_mode := AssetManager.get_active_filter_mode()
 	card_art.texture_filter = filter_mode
@@ -113,6 +110,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if (
 		(event is InputEventScreenTouch and event.pressed)
+		or (
+			event is InputEventMouseButton
+			and event.pressed
+			and event.button_index == MOUSE_BUTTON_LEFT
+		)
 		or (event is InputEventKey and event.pressed and not event.echo)
 	):
 		_finish()

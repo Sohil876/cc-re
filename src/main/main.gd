@@ -24,6 +24,7 @@ var _active_stage: HighwayStage = null
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	if not AssetManager.has_ready_base_pack():
 		_show_boot_import()
 		return
@@ -40,6 +41,8 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_handle_go_back()
 		NOTIFICATION_APPLICATION_PAUSED:
 			if not _render_paused:
 				_saved_max_fps = Engine.max_fps
@@ -51,6 +54,14 @@ func _notification(what: int) -> void:
 				_render_paused = false
 				Engine.max_fps = _saved_max_fps
 				RenderingServer.render_loop_enabled = true
+
+
+func _handle_go_back() -> void:
+	if scene_host == null or scene_host.get_child_count() == 0:
+		return
+	var active := scene_host.get_child(scene_host.get_child_count() - 1)
+	if is_instance_valid(active) and active.has_method("handle_back"):
+		active.call("handle_back")
 
 
 func _swap_scene(packed: PackedScene, pre_add: Callable = Callable()) -> Node:
@@ -76,6 +87,7 @@ func _show_boot_import(auto_rom_path: String = "", notice: String = "") -> void:
 			node.auto_rebake_notice = notice
 	)
 	screen.import_completed.connect(_show_title)
+	screen.back_requested.connect(_show_title)
 
 
 func _show_title() -> void:

@@ -77,10 +77,7 @@ var _about_inst: AboutMenu = null
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_overlay, 8)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_overlay, 8)
-	)
+	SettingsManager.bind_safe_area(safe_overlay, 8)
 
 	_apply_nes_ui_styles()
 	one_player_btn.pressed.connect(_on_play_pressed)
@@ -99,14 +96,15 @@ func _has_modal_open() -> bool:
 	return is_instance_valid(_settings_inst) or is_instance_valid(_about_inst)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _has_modal_open():
-			return
-		if gear_menu_panel.visible:
-			gear_menu_panel.visible = false
-		else:
-			_on_quit_pressed()
+func handle_back() -> void:
+	if is_instance_valid(_about_inst):
+		_about_inst.close()
+	elif is_instance_valid(_settings_inst):
+		_settings_inst.close()
+	elif gear_menu_panel.visible:
+		gear_menu_panel.visible = false
+	else:
+		_on_quit_pressed()
 
 
 func _unhandled_input(event: InputEvent) -> void:

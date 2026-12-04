@@ -17,10 +17,7 @@ var _settings_inst: SettingsMenu = null
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 8)
 
 	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
 	NesUiStyle.style_button(resume_btn, NesUiStyle.BORDER_CYAN)
@@ -33,6 +30,13 @@ func _ready() -> void:
 	resume_btn.pressed.connect(func() -> void: resume_requested.emit())
 	settings_btn.pressed.connect(_on_settings_pressed)
 	quit_btn.pressed.connect(func() -> void: quit_requested.emit())
+
+
+func handle_back() -> void:
+	if is_instance_valid(_settings_inst):
+		_settings_inst.close()
+	else:
+		resume_requested.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:

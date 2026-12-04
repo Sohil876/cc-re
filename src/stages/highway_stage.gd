@@ -176,10 +176,11 @@ func _exit_tree() -> void:
 		AudioManager.set_bgm_paused(false)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if not is_instance_valid(_pause_menu) and _flow == StageFlow.PLAYING:
-			_open_pause_menu()
+func handle_back() -> void:
+	if is_instance_valid(_pause_menu):
+		_pause_menu.handle_back()
+	elif _flow == StageFlow.PLAYING:
+		_open_pause_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:

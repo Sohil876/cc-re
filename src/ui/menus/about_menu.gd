@@ -15,10 +15,7 @@ var version_text: BitmapText = $SafeMargin/Center/Panel/Pad/Box/HeaderRow/TitleC
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 8)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 8)
 
 	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
 	NesUiStyle.style_button(github_btn, NesUiStyle.BORDER_CYAN)
@@ -37,18 +34,13 @@ func _ready() -> void:
 		version_text.text = "V%s" % clean_ver
 
 	github_btn.pressed.connect(_on_github_pressed)
-	back_btn.pressed.connect(_close)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_close()
+	back_btn.pressed.connect(close)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		_close()
+		close()
 
 
 func _on_github_pressed() -> void:
@@ -56,7 +48,7 @@ func _on_github_pressed() -> void:
 	OS.shell_open(REPO_URL)
 
 
-func _close() -> void:
+func close() -> void:
 	AudioManager.play_sfx("sfx/ui_tick")
 	closed.emit()
 	queue_free()

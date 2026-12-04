@@ -15,10 +15,7 @@ signal pause_requested
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 5)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 5)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 5)
 
 	life_icon.texture = AssetManager.get_sprite_texture("ui/hud_life_icon")
 	life_icon.texture_filter = AssetManager.get_active_filter_mode()

@@ -1,6 +1,7 @@
 extends Control
 
 signal import_completed
+signal back_requested
 
 @onready var safe_margin: MarginContainer = $SafeMargin
 @onready var cache_check: CheckBox = $SafeMargin/Center/PanelBox/CacheRomCheck
@@ -17,10 +18,7 @@ var _is_baking: bool = false
 
 
 func _ready() -> void:
-	SettingsManager.apply_safe_area_margins(safe_margin, 12)
-	get_viewport().size_changed.connect(
-		func() -> void: SettingsManager.apply_safe_area_margins(safe_margin, 12)
-	)
+	SettingsManager.bind_safe_area(safe_margin, 12)
 
 	cache_check.button_pressed = SettingsManager.cache_rom_locally
 	cache_check.toggled.connect(_on_cache_toggled)
@@ -45,6 +43,18 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _bake_thread != null and _bake_thread.is_started():
 		_bake_thread.wait_to_finish()
+
+
+func handle_back() -> void:
+	if rom_dialog.visible:
+		rom_dialog.hide()
+		return
+	if _is_baking:
+		return
+	if AssetManager.has_ready_base_pack() and AssetManager.get_outdated_pack_info().is_empty():
+		back_requested.emit()
+	else:
+		get_tree().quit()
 
 
 func _on_cache_toggled(pressed: bool) -> void:
