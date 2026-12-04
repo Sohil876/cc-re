@@ -3,8 +3,6 @@ extends CanvasLayer
 
 signal finished
 
-const NES_CYAN := Color(0.455, 0.894, 0.988, 1.0)
-
 @onready var primary_text: BitmapText = $Center/Lines/PrimaryText
 @onready var secondary_text: BitmapText = $Center/Lines/SecondaryText
 
@@ -19,7 +17,7 @@ func setup_player_ready(player_num: int = 1, duration_sec: float = 1.45) -> void
 	_allow_skip_after = 0.45
 	_elapsed = 0.0
 	_done = false
-	primary_text.text_color = NES_CYAN
+	primary_text.text_color = NesUiStyle.BORDER_CYAN
 	primary_text.text = "%d PLAYER" % player_num
 	secondary_text.visible = false
 
@@ -29,9 +27,9 @@ func setup_game_over(player_num: int = 1, duration_sec: float = 3.0) -> void:
 	_allow_skip_after = 0.9
 	_elapsed = 0.0
 	_done = false
-	primary_text.text_color = NES_CYAN
+	primary_text.text_color = NesUiStyle.BORDER_CYAN
 	primary_text.text = "PLAYER %d" % player_num
-	secondary_text.text_color = NES_CYAN
+	secondary_text.text_color = NesUiStyle.BORDER_CYAN
 	secondary_text.text = "GAME OVER"
 	secondary_text.visible = true
 

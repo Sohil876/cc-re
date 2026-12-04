@@ -6,56 +6,6 @@ signal reimport_requested
 const SETTINGS_MENU_SCENE := preload("res://src/ui/menus/settings_menu.tscn")
 const ABOUT_MENU_SCENE := preload("res://src/ui/menus/about_menu.tscn")
 
-const NES_BLUE := Color(0.13, 0.30, 0.78, 1.0)
-const NES_RED := Color(0.78, 0.14, 0.12, 1.0)
-const NES_BG_FILL := Color(0.95, 0.96, 0.95, 1.0)
-const NES_DISABLED_GREY := Color(0.68, 0.69, 0.71, 1.0)
-
-const INFO_ICON_PIXELS: Array[String] = [
-	"............",
-	".....XX.....",
-	".....XX.....",
-	"............",
-	"...XXXX.....",
-	".....XX.....",
-	".....XX.....",
-	".....XX.....",
-	".....XX.....",
-	".....XX.....",
-	"...XXXXXX...",
-	"............",
-]
-
-const GEAR_ICON_PIXELS: Array[String] = [
-	"....XXXX....",
-	".XX.XXXX.XX.",
-	".XXXXXXXXXX.",
-	"..XXX..XXX..",
-	"XXXX....XXXX",
-	"XXXX....XXXX",
-	"XXXX....XXXX",
-	"XXXX....XXXX",
-	"..XXX..XXX..",
-	".XXXXXXXXXX.",
-	".XX.XXXX.XX.",
-	"....XXXX....",
-]
-
-const QUIT_ICON_PIXELS: Array[String] = [
-	"............",
-	".XX......XX.",
-	".XXX....XXX.",
-	"..XXX..XXX..",
-	"...XXXXXX...",
-	"....XXXX....",
-	"....XXXX....",
-	"...XXXXXX...",
-	"..XXX..XXX..",
-	".XXX....XXX.",
-	".XX......XX.",
-	"............",
-]
-
 @onready var backdrop_fill: ColorRect = $BackdropFill
 @onready var title_bg: TextureRect = $ArtCenter/NesFrame/TitleBg
 @onready var two_player_disabled: TextureRect = $ArtCenter/NesFrame/TwoPlayerDisabled
@@ -107,25 +57,26 @@ func handle_back() -> void:
 		_on_quit_pressed()
 
 
+func _input(event: InputEvent) -> void:
+	if _has_modal_open() or not gear_menu_panel.visible:
+		return
+
+	var tap_pos: Variant = null
+	if event is InputEventScreenTouch and event.pressed:
+		tap_pos = event.position
+	elif (
+		event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	):
+		tap_pos = event.position
+
+	if tap_pos != null and not top_right_area.get_global_rect().has_point(tap_pos):
+		gear_menu_panel.visible = false
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _has_modal_open():
 		return
-
-	if gear_menu_panel.visible:
-		if event is InputEventScreenTouch and event.pressed:
-			if not top_right_area.get_global_rect().has_point(event.position):
-				gear_menu_panel.visible = false
-				get_viewport().set_input_as_handled()
-				return
-		elif (
-			event is InputEventMouseButton
-			and event.pressed
-			and event.button_index == MOUSE_BUTTON_LEFT
-		):
-			if not top_right_area.get_global_rect().has_point(event.position):
-				gear_menu_panel.visible = false
-				get_viewport().set_input_as_handled()
-				return
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE and gear_menu_panel.visible:
@@ -140,61 +91,42 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_play_pressed()
 
 
-func _make_pixel_icon(rows: Array[String], color: Color) -> ImageTexture:
-	var h: int = rows.size()
-	var w: int = rows[0].length() if h > 0 else 12
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in range(h):
-		var row_str: String = rows[y]
-		for x in range(mini(w, row_str.length())):
-			if row_str[x] == "X":
-				img.set_pixel(x, y, color)
-	return ImageTexture.create_from_image(img)
-
-
-func _make_nes_box(bg_col: Color, border_col: Color, border_w: int = 2) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_col
-	sb.border_color = border_col
-	sb.border_width_left = border_w
-	sb.border_width_top = border_w
-	sb.border_width_right = border_w
-	sb.border_width_bottom = border_w
-	sb.anti_aliasing = false
-	return sb
-
-
-func _style_nes_button(btn: Button, border_col: Color, pressed_bg: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_nes_box(NES_BG_FILL, border_col, 2))
-	btn.add_theme_stylebox_override("hover", _make_nes_box(pressed_bg, border_col, 2))
-	btn.add_theme_stylebox_override("pressed", _make_nes_box(pressed_bg, border_col, 2))
-	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
-
 func _apply_nes_ui_styles() -> void:
 	# Keep 1 PLAYER hitbox completely invisible so only the NES artwork shows
-	var empty_box := StyleBoxEmpty.new()
-	var press_hint := _make_nes_box(Color(0.13, 0.30, 0.78, 0.14), Color(0, 0, 0, 0), 0)
-	one_player_btn.add_theme_stylebox_override("normal", empty_box)
-	one_player_btn.add_theme_stylebox_override("hover", empty_box)
-	one_player_btn.add_theme_stylebox_override("pressed", press_hint)
-	one_player_btn.add_theme_stylebox_override("focus", empty_box)
+	NesUiStyle.style_invisible_button(one_player_btn, Color(0.13, 0.30, 0.78, 0.14))
 
-	info_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gear_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	quit_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	info_btn.icon = _make_pixel_icon(INFO_ICON_PIXELS, NES_BLUE)
-	gear_btn.icon = _make_pixel_icon(GEAR_ICON_PIXELS, NES_BLUE)
-	quit_btn.icon = _make_pixel_icon(QUIT_ICON_PIXELS, NES_RED)
+	NesUiStyle.style_icon_button(
+		info_btn,
+		NesUiStyle.INFO_ICON_PIXELS,
+		NesUiStyle.TITLE_BLUE,
+		NesUiStyle.TITLE_BLUE,
+		NesUiStyle.TITLE_BLUE_PRESSED,
+		NesUiStyle.TITLE_BG
+	)
+	NesUiStyle.style_icon_button(
+		gear_btn,
+		NesUiStyle.GEAR_ICON_PIXELS,
+		NesUiStyle.TITLE_BLUE,
+		NesUiStyle.TITLE_BLUE,
+		NesUiStyle.TITLE_BLUE_PRESSED,
+		NesUiStyle.TITLE_BG
+	)
+	NesUiStyle.style_icon_button(
+		quit_btn,
+		NesUiStyle.QUIT_ICON_PIXELS,
+		NesUiStyle.TITLE_RED,
+		NesUiStyle.TITLE_RED,
+		NesUiStyle.TITLE_RED_PRESSED,
+		NesUiStyle.TITLE_BG
+	)
 
-	_style_nes_button(info_btn, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
-	_style_nes_button(gear_btn, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
-	_style_nes_button(quit_btn, NES_RED, Color(0.99, 0.86, 0.85, 1.0))
-
-	gear_menu_panel.add_theme_stylebox_override("panel", _make_nes_box(NES_BG_FILL, NES_BLUE, 2))
-	_style_nes_button(settings_item, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
-	_style_nes_button(reimport_item, NES_BLUE, Color(0.84, 0.90, 0.99, 1.0))
+	NesUiStyle.style_panel(gear_menu_panel, NesUiStyle.TITLE_BLUE, NesUiStyle.TITLE_BG)
+	NesUiStyle.style_button(
+		settings_item, NesUiStyle.TITLE_BLUE, NesUiStyle.TITLE_BLUE_PRESSED, NesUiStyle.TITLE_BG
+	)
+	NesUiStyle.style_button(
+		reimport_item, NesUiStyle.TITLE_BLUE, NesUiStyle.TITLE_BLUE_PRESSED, NesUiStyle.TITLE_BG
+	)
 
 
 func _load_baked_visuals() -> void:
@@ -240,7 +172,7 @@ func _build_disabled_2p_overlay(bg_tex: ImageTexture, bg_col: Color) -> void:
 				or absf(c.g - bg_col.g) > 0.04
 				or absf(c.b - bg_col.b) > 0.04
 			):
-				sub.set_pixel(x, y, NES_DISABLED_GREY)
+				sub.set_pixel(x, y, NesUiStyle.TITLE_DISABLED_GREY)
 			else:
 				sub.set_pixel(x, y, Color(0, 0, 0, 0))
 	two_player_disabled.texture = ImageTexture.create_from_image(sub)

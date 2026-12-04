@@ -4,10 +4,13 @@ signal import_completed
 signal back_requested
 
 @onready var safe_margin: MarginContainer = $SafeMargin
-@onready var cache_check: CheckBox = $SafeMargin/Center/PanelBox/CacheRomCheck
-@onready var select_btn: Button = $SafeMargin/Center/PanelBox/SelectRomButton
-@onready var progress_bar: ProgressBar = $SafeMargin/Center/PanelBox/ProgressBar
-@onready var status_label: Label = $SafeMargin/Center/PanelBox/StatusLabel
+@onready var panel: PanelContainer = $SafeMargin/Center/Panel
+@onready var title_label: Label = $SafeMargin/Center/Panel/Pad/PanelBox/TitleLabel
+@onready var cache_check: CheckBox = $SafeMargin/Center/Panel/Pad/PanelBox/CacheRomCheck
+@onready var select_btn: Button = $SafeMargin/Center/Panel/Pad/PanelBox/SelectRomButton
+@onready var back_btn: Button = $SafeMargin/Center/Panel/Pad/PanelBox/BackButton
+@onready var progress_bar: ProgressBar = $SafeMargin/Center/Panel/Pad/PanelBox/ProgressBar
+@onready var status_label: Label = $SafeMargin/Center/Panel/Pad/PanelBox/StatusLabel
 @onready var rom_dialog: FileDialog = $RomFileDialog
 
 var auto_rebake_rom_path: String = ""
@@ -18,12 +21,21 @@ var _is_baking: bool = false
 
 
 func _ready() -> void:
-	SettingsManager.bind_safe_area(safe_margin, 12)
+	SettingsManager.bind_safe_area(safe_margin, 8)
+
+	NesUiStyle.style_panel(panel, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(select_btn, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_button(back_btn, NesUiStyle.BORDER_CYAN)
+	NesUiStyle.style_progress_bar(progress_bar, NesUiStyle.BORDER_CYAN)
+	title_label.add_theme_color_override("font_color", NesUiStyle.BORDER_CYAN)
 
 	cache_check.button_pressed = SettingsManager.cache_rom_locally
 	cache_check.toggled.connect(_on_cache_toggled)
 	select_btn.pressed.connect(_on_select_pressed)
+	back_btn.pressed.connect(_on_back_pressed)
 	rom_dialog.file_selected.connect(_on_rom_file_selected)
+
+	back_btn.visible = _can_return_to_title()
 
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		rom_dialog.use_native_dialog = true
@@ -45,16 +57,34 @@ func _exit_tree() -> void:
 		_bake_thread.wait_to_finish()
 
 
+func _can_return_to_title() -> bool:
+	return AssetManager.has_ready_base_pack() and AssetManager.get_outdated_pack_info().is_empty()
+
+
 func handle_back() -> void:
 	if rom_dialog.visible:
 		rom_dialog.hide()
 		return
 	if _is_baking:
 		return
-	if AssetManager.has_ready_base_pack() and AssetManager.get_outdated_pack_info().is_empty():
+	if _can_return_to_title():
 		back_requested.emit()
 	else:
 		get_tree().quit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _can_return_to_title() and not _is_baking and not rom_dialog.visible:
+			get_viewport().set_input_as_handled()
+			_on_back_pressed()
+
+
+func _on_back_pressed() -> void:
+	if _is_baking:
+		return
+	AudioManager.play_sfx("sfx/ui_tick")
+	back_requested.emit()
 
 
 func _on_cache_toggled(pressed: bool) -> void:
@@ -78,6 +108,7 @@ func _on_rom_file_selected(path: String) -> void:
 
 	_is_baking = true
 	select_btn.disabled = true
+	back_btn.disabled = true
 	cache_check.disabled = true
 	progress_bar.visible = true
 	progress_bar.value = 5.0
@@ -105,6 +136,7 @@ func _on_bake_finished(result: Dictionary) -> void:
 	_bake_thread = null
 	_is_baking = false
 	select_btn.disabled = false
+	back_btn.disabled = false
 	cache_check.disabled = false
 
 	if not bool(result.get("ok", false)):

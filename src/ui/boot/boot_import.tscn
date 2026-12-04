@@ -18,7 +18,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.08, 0.18, 1)
+color = Color(0.03, 0.05, 0.12, 1)
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -31,41 +31,63 @@ grow_vertical = 2
 [node name="Center" type="CenterContainer" parent="SafeMargin"]
 layout_mode = 2
 
-[node name="PanelBox" type="VBoxContainer" parent="SafeMargin/Center"]
-custom_minimum_size = Vector2(300, 0)
+[node name="Panel" type="PanelContainer" parent="SafeMargin/Center"]
+custom_minimum_size = Vector2(316, 0)
 layout_mode = 2
-theme_override_constants/separation = 8
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/Center/PanelBox"]
+[node name="Pad" type="MarginContainer" parent="SafeMargin/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="PanelBox" type="VBoxContainer" parent="SafeMargin/Center/Panel/Pad"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
 layout_mode = 2
 text = "CC-RE"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="SafeMargin/Center/PanelBox"]
+[node name="SubtitleLabel" type="Label" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Select your legally dumped USA NES ROM (.nes) to bake sprites, stages, and audio locally."
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="CacheRomCheck" type="CheckBox" parent="SafeMargin/Center/PanelBox"]
+[node name="CacheRomCheck" type="CheckBox" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
 layout_mode = 2
+focus_mode = 0
 theme_override_font_sizes/font_size = 10
 button_pressed = true
 text = "Cache verified ROM locally for automatic re-baking"
 
-[node name="SelectRomButton" type="Button" parent="SafeMargin/Center/PanelBox"]
+[node name="SelectRomButton" type="Button" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
+custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
+focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "Select .NES ROM File"
 
-[node name="ProgressBar" type="ProgressBar" parent="SafeMargin/Center/PanelBox"]
+[node name="BackButton" type="Button" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
 visible = false
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "Back"
+
+[node name="ProgressBar" type="ProgressBar" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
+visible = false
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 max_value = 100.0
+show_percentage = false
 
-[node name="StatusLabel" type="Label" parent="SafeMargin/Center/PanelBox"]
+[node name="StatusLabel" type="Label" parent="SafeMargin/Center/Panel/Pad/PanelBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "Ready."

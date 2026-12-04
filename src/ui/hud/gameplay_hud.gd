@@ -20,10 +20,14 @@ func _ready() -> void:
 	life_icon.texture = AssetManager.get_sprite_texture("ui/hud_life_icon")
 	life_icon.texture_filter = AssetManager.get_active_filter_mode()
 
-	pause_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pause_btn.icon = NesUiStyle.make_pixel_icon(NesUiStyle.PAUSE_ICON_PIXELS, NesUiStyle.TEXT_WHITE)
-	NesUiStyle.style_button(
-		pause_btn, NesUiStyle.BORDER_CYAN, NesUiStyle.BG_BTN_PRESSED, Color(0.0, 0.0, 0.0, 0.65), 2
+	NesUiStyle.style_icon_button(
+		pause_btn,
+		NesUiStyle.PAUSE_ICON_PIXELS,
+		NesUiStyle.TEXT_WHITE,
+		NesUiStyle.BORDER_CYAN,
+		NesUiStyle.BG_BTN_PRESSED,
+		Color(0.0, 0.0, 0.0, 0.65),
+		2
 	)
 	pause_btn.pressed.connect(func() -> void: pause_requested.emit())
 
